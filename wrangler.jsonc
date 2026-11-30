@@ -10,5 +10,8 @@
   // 公開値（秘密ではない既定値）。Supabase の URL・anon キー・各種 API キーはダッシュボードで設定する。
   "vars": { "APP_TIMEZONE": "Asia/Tokyo", "CTI_MODE": "manual", "MFA_ENFORCE": "true" },
   "keep_vars": true,
+  // 公開 URL：https://iegao-jinzai-crm.<アカウントのサブドメイン>.workers.dev
+  "workers_dev": true,
+  "preview_urls": true,
   "observability": { "enabled": true }
 }

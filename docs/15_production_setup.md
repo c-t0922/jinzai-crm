@@ -6,7 +6,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| アプリ | Cloudflare Workers（Free）の Worker `iegao-jinzai-crm`（OpenNext でビルド、`wrangler.jsonc`）→ `https://iegao-jinzai-crm.<アカウント名>.workers.dev` 。GitHub 連携（Workers Builds）で `main` への反映時に自動公開。旧 Netlify（https://iegao-jinzai-crm.netlify.app）は無料クレジット切れで更新停止のため使わない |
+| アプリ | Cloudflare Workers（Free）の Worker `iegao-jinzai-crm`（OpenNext でビルド、`wrangler.jsonc`）→ https://iegao-jinzai-crm.tomoyann124.workers.dev 。GitHub 連携（Workers Builds）で `main` への反映時に自動公開。旧 Netlify（https://iegao-jinzai-crm.netlify.app）は無料クレジット切れで更新停止のため使わない |
 | DB・認証 | Supabase（Free）プロジェクト `jinzai-crm`（東京 ap-northeast-1）。GitHub 連携で `main` へのマージ時に `supabase/migrations` を自動適用 |
 | 発信 | 手持ちの電話（`CTI_MODE=manual`、本番の既定値）。Twilio は後日 |
 | 環境変数（Cloudflare） | Settings → Variables and secrets（実行時。ビルド変数は不要）：`SUPABASE_URL`・`SUPABASE_ANON_KEY`（画面にも `<meta>` で渡す。anon は公開前提の鍵）、秘密は種類 Secret で `SUPABASE_SERVICE_ROLE_KEY`・`KINTONE_*`・`BREVO_API_KEY`・`SMS_GATEWAY_ACCOUNTS` など（社長が直接入力、リポジトリ・チャットに残さない）。`CTI_MODE=manual`・`MFA_ENFORCE=true`・`APP_TIMEZONE` は `wrangler.jsonc` の既定値。保存すると再ビルドなしで反映 |
