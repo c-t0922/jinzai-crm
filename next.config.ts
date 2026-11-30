@@ -5,8 +5,22 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // 一度開いた画面は 30 秒間ブラウザ側の結果を再利用し、戻る・行き来を即時表示にする
-  // （サーバーが米国・DB が東京のため 1 画面の取得に約 1 秒かかる。更新操作後は revalidatePath で破棄される）
+  // （更新操作後は revalidatePath で破棄される）
   experimental: { staleTimes: { dynamic: 30 } },
+  // セキュリティヘッダー（旧 netlify.toml の [[headers]] と同じ。公開先に依存しないよう Next.js 側で付ける）
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "same-origin" },
+          { key: "Permissions-Policy", value: "camera=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   turbopack: {
     rules: {

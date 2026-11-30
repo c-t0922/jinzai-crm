@@ -19,19 +19,19 @@ kintone の顧客アプリを REST API で直接読み取り、CRM に取り込�
 1. kintone で顧客アプリを開き、右上の歯車（アプリの設定）→「設定」タブ →「API トークン」
 2. 「生成する」→ アクセス権は **「レコード閲覧」だけにチェック**（ほかは外す）→「保存」
 3. **「アプリを更新」を押す**（押さないとトークンが有効にならない）
-4. Netlify（iegao-jinzai-crm）→ Project configuration → Environment variables に次の 3 つを追加
+4. Cloudflare → Workers & Pages →「iegao-jinzai-crm」→ Settings → Variables and secrets に次の 3 つを追加（種類は Secret）
    - `KINTONE_BASE_URL` … `https://○○○.cybozu.com`（kintone の URL の先頭部分）
    - `KINTONE_APP_ID` … アプリの URL `/k/123/` の数字
    - `KINTONE_API_TOKEN` … 2 で生成したトークン（チャットには貼らない）
-5. Netlify の Deploys →「Trigger deploy」で再デプロイ（環境変数の反映）
+5. 保存すると自動で反映される（再デプロイ不要）
 6. CRM の「顧客取り込み」→「kintone に接続して確認」→ 対応付け → 試しに変換 → 取り込む
 
-任意：IP アドレス制限・Basic 認証がある場合は接続確認で 403 になる。Basic 認証は `KINTONE_BASIC_AUTH`（`ユーザー:パスワード`）、ゲストスペースのアプリは `KINTONE_GUEST_SPACE_ID` を設定する。IP 制限は Netlify の送信元 IP が固定でないため、無料プランでは許可登録できない（その場合は CSV 取り込みを使う）。
+任意：IP アドレス制限・Basic 認証がある場合は接続確認で 403 になる。Basic 認証は `KINTONE_BASIC_AUTH`（`ユーザー:パスワード`）、ゲストスペースのアプリは `KINTONE_GUEST_SPACE_ID` を設定する。IP 制限は Cloudflare の送信元 IP が固定でないため、無料プランでは許可登録できない（その場合は CSV 取り込みを使う）。
 
 ## 所要時間と無料枠
 
-- 25 万件で 20〜40 分（Netlify 無料のサーバーは米国、DB は東京のため）。画面を開いたままにする。閉じても「続きから再開」できる。
-- Netlify 関数の呼び出しは 1 回の全件取り込みで約 500 回（無料枠：月 12.5 万回）。Supabase 無料枠 500MB の範囲（25 万件で約 330MB 見込み）。
+- 25 万件で 20〜40 分。画面を開いたままにする。閉じても「続きから再開」できる。
+- サーバーの呼び出しは 1 回の全件取り込みで約 500 回（Cloudflare 無料枠：1 日 10 万回）。Supabase 無料枠 500MB の範囲（25 万件で約 330MB 見込み）。
 
 ## 開発
 

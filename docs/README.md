@@ -18,7 +18,7 @@
 | 12 | [テスト計画](12_test_plan.md) | 業務シナリオ・異常系・負荷・KPI計算式 |
 | 13 | [未確定事項・仮仕様](13_open_questions.md) | 確認事項と仮仕様 |
 | 14 | [運用手順](14_operations.md) | バックアップ・復元・定期確認 |
-| 15 | [本番環境の構成と運用開始手順](15_production_setup.md) | Netlify・Supabase（無料）、最初の管理者、招待、CSV 取り込み、手動発信 |
+| 15 | [本番環境の構成と運用開始手順](15_production_setup.md) | Cloudflare・Supabase（無料）、最初の管理者、招待、CSV 取り込み、手動発信 |
 | 16 | [kintone API 取り込み](16_kintone_api_import.md) | 読み取り専用の安全設計、APIトークンの発行手順、所要時間 |
 | 17 | [UI・UX 改善（2026-11-30）](17_ux_improvement.md) | 問題点、改善後の画面構成・動線、デザインの決まり、改善前後の比較 |
 
