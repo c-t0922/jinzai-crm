@@ -187,7 +187,7 @@ export function CsvImport() {
     <div className="space-y-6">
       <section className="space-y-2">
         <h2 className="text-sm font-semibold">1. CSV ファイルを選ぶ</h2>
-        <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 hover:border-accent-blue/60 focus-within:ring-2 focus-within:ring-ring">
+        <label className="relative flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 hover:border-accent-blue/60 focus-within:ring-2 focus-within:ring-ring">
           <FileUp className="size-6 text-slate-500" aria-hidden />
           <span className="text-sm">
             {file ? <><span className="font-medium">{file.name}</span>（{fmtNum(file.rows.length)} 行・{file.encoding}）</> : "kintone から出力した CSV を選択（UTF-8 / Shift_JIS）"}
