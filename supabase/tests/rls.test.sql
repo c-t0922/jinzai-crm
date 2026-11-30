@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(54);
+select plan(56);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -157,6 +157,10 @@ select is((select string_agg(coalesce(employment_type, 'null'), ',' order by s.s
            where s.source_app_id = 'app-test-2' and s.source_record_id in ('E1', 'E2')), 'full_time,null', '雇用形態は決まった区分だけ保存する');
 select is((select debt_band from contacts c join contact_sources s on s.contact_id = c.id
            where s.source_app_id = 'app-test-2' and s.source_record_id = 'E1'), 'none', '借入額は帯だけ保存する');
+select pg_temp.logout();
+select pg_temp.login('admin@example.test');
+select is(consent_bulk_grant('{"op":"and","rules":[{"field":"primary_source","operator":"eq","value":"kintone"}]}'::jsonb, '分割登録のテスト', 'v1', null, 3), 3, '利用許諾の一括登録は指定件数ずつ分けて実行できる');
+select ok(consent_bulk_grant('{"op":"and","rules":[{"field":"primary_source","operator":"eq","value":"kintone"}]}'::jsonb, '分割登録のテスト', 'v1', null, 100000) <= 20000, '1 回あたりの件数は 20,000 件までに制限する');
 
 select * from finish();
 rollback;

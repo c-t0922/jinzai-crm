@@ -47,15 +47,30 @@ export function BulkGrantForm() {
   const [terms, setTerms] = useState("");
   const [note, setNote] = useState("");
   const [pending, start] = useTransition();
+  const [done, setDone] = useState<number | null>(null);
   const reset = () => setCount(null);
   return (
     <form className="space-y-3" onSubmit={(e) => {
       e.preventDefault();
       if (count === null) return;
       start(async () => {
-        const r = await bulkGrantConsent({ source: source as "lp", pref: pref || undefined, basis, terms, note: note || undefined, confirmCount: count });
-        if (!r.ok) return void toast.error(r.error);
-        toast.success(`${r.data.toLocaleString("ja-JP")}件を許諾済に更新しました`);
+        // 5,000 件ずつ、対象がなくなるまで登録する（1 回で大量に登録するとタイムアウトするため）
+        let total = 0;
+        setDone(0);
+        for (let i = 0; i < 200; i++) {
+          const r = await bulkGrantConsent({ source: source as "lp", pref: pref || undefined, basis, terms, note: note || undefined, confirmCount: count, first: i === 0 });
+          if (!r.ok) {
+            setDone(null);
+            toast.error(total > 0 ? `${total.toLocaleString("ja-JP")}件まで登録して止まりました：${r.error}（もう一度「対象件数を確認」から続きを登録できます）` : r.error);
+            router.refresh();
+            return;
+          }
+          total += r.data;
+          setDone(total);
+          if (r.data === 0 || total >= count) break;
+        }
+        setDone(null);
+        toast.success(`${total.toLocaleString("ja-JP")}件を許諾済に更新しました`);
         setCount(null); setBasis(""); setTerms(""); setNote("");
         router.refresh();
       });
@@ -83,7 +98,8 @@ export function BulkGrantForm() {
           if (!r.ok) return void toast.error(r.error);
           setCount(r.data);
         })}>対象件数を確認</Button>
-        {count !== null ? <span className="text-sm">利用許諾「未確認」の対象：<strong className="tabular">{count.toLocaleString("ja-JP")}</strong>件（架電禁止は除外）</span> : null}
+        {done !== null && count ? <span className="text-sm" role="status">登録中… {done.toLocaleString("ja-JP")} / {count.toLocaleString("ja-JP")} 件（この画面を開いたままにしてください）</span> : null}
+        {done === null && count !== null ? <span className="text-sm">利用許諾「未確認」の対象：<strong className="tabular">{count.toLocaleString("ja-JP")}</strong>件（架電禁止は除外）</span> : null}
         <Button type="submit" className="ml-auto" disabled={pending || !count || basis.trim().length < 5 || !terms.trim()}>
           {count ? `${count.toLocaleString("ja-JP")}件を許諾済にする` : "許諾済にする"}
         </Button>
