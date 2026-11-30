@@ -295,7 +295,7 @@ export function CsvImport() {
             ) : null}
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} disabled={running} />
-              <span>このファイルは人材事業での利用目的に沿って取り込めるデータであり、住宅ローン審査・借入・資産情報の列を含めていないことを確認しました。</span>
+              <span>このファイルは人材事業での利用目的に沿って取り込めるデータであり、信用情報（CIC・JICC 等）・住宅ローン審査・資産情報の列を含めていないことを確認しました（年収・借入額は本人申告を帯でのみ保存）。</span>
             </label>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="accent" onClick={run} disabled={!ready} data-testid="import-run">

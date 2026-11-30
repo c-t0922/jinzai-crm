@@ -18,7 +18,7 @@ test("管理者は kintone から読み取り専用で取り込め、ローン�
   await page.getByTestId("kintone-preview").click();
   await expect(page.getByTestId("kintone-check")).toContainText("500");
   await expect(page.getByTestId("kintone-run")).toBeDisabled();
-  await page.getByLabel("住宅ローン審査・借入・資産情報のフィールドを対応付けていないことを確認しました", { exact: false }).check();
+  await page.getByLabel("住宅ローン審査・資産情報のフィールドを対応付けていないことを確認しました", { exact: false }).check();
   await page.getByTestId("kintone-run").click();
   await expect(page.getByTestId("kintone-result")).toContainText("取り込み結果", { timeout: 90_000 });
   await expect(page.getByTestId("kintone-result")).toContainText("1,234 / 1,234");
