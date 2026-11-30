@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(46);
+select plan(51);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -136,6 +136,19 @@ select is((select gender || ':' || birth_date::text || ':' || birth_year from co
            where s.source_app_id = 'app-test-2' and s.source_record_id = 'G1'), 'female:1990-04-01:1990', '性別・生年月日が保存される');
 select is((select coalesce(gender, 'null') || ':' || birth_year from contacts c join contact_sources s on s.contact_id = c.id
            where s.source_app_id = 'app-test-2' and s.source_record_id = 'G2'), 'null:1985', '不正な性別は保存せず、年齢由来の生まれ年は保存する');
+
+-- ---------- 年収の帯・条件ビルダーの細分化項目（2026-11-30） ----------
+select lives_ok($$select import_contacts((select id from j2), '[
+  {"recordId":"I1","lastName":"年収","firstName":"一","phones":[],"incomeBand":"300","birthYear":1990},
+  {"recordId":"I2","lastName":"年収","firstName":"二","phones":[],"incomeBand":"3500000"}
+]'::jsonb)$$, '年収の帯つきで取り込める');
+select is((select string_agg(coalesce(income_band, 'null'), ',' order by s.source_record_id) from contacts c join contact_sources s on s.contact_id = c.id
+           where s.source_app_id = 'app-test-2' and s.source_record_id in ('I1', 'I2')), '300,null', '年収は決まった帯だけ保存し、金額は保存しない');
+select throws_ok($$update contacts set income_band = '3500000' where false or id = (select contact_id from contact_sources where source_record_id = 'I1' and source_app_id = 'app-test-2')$$,
+  '23514', null, '帯以外の年収は DB でも保存できない');
+select ok((select (cl_preview('{"op":"and","rules":[{"field":"income_band","operator":"in","value":["300"]},{"field":"age","operator":"gte","value":"30"},{"field":"gender","operator":"in","value":["unknown"]}]}'::jsonb)->>'matched')::int >= 1),
+  '年収帯・年齢・性別（不明）で絞り込める');
+select throws_ok($$select compile_filter('{"field":"loan_status","operator":"eq","value":"x"}'::jsonb)$$, '22023', null, 'ローン等の項目は条件に使えない');
 
 select * from finish();
 rollback;

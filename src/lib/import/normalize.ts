@@ -20,6 +20,7 @@ export const TARGET_FIELDS = {
   gender: { label: "性別", required: false, hints: ["性別", "男女", "性別（本人）"] },
   birthDate: { label: "生年月日", required: false, hints: ["生年月日", "誕生日", "生年月日（本人）"] },
   age: { label: "年齢（生年月日がない場合）", required: false, hints: ["年齢", "年令", "年齢（本人）"] },
+  income: { label: "年収（帯で保存）", required: false, hints: ["年収", "年収（本人）", "本人年収"] },
   inquiredAt: { label: "初回問合せ日", required: false, hints: ["問合せ日", "問い合わせ日", "反響日", "初回問合せ日", "登録日", "作成日時"] },
   sourceDetail: { label: "流入元の詳細（媒体・LP名）", required: false, hints: ["流入元", "媒体", "反響媒体", "問合せ経路", "流入経路"] },
   consent: { label: "人材事業の利用許諾", required: false, hints: ["人材", "利用許諾", "同意", "キャリア案内"] },
@@ -30,8 +31,9 @@ export type Mapping = Partial<Record<TargetField, number>>;
 /**
  * 取り込み禁止の列（指示書：住宅ローン審査結果・借入状況・資産情報をターゲティングに使わない）。
  * 列名にこれらの語を含む列は対応付けできず、データも送信しない。
+ * 年収は 2026-11-30 の社長判断で対象から外した（金額は持たず、帯だけ保存する。docs/13 E12）。
  */
-const BLOCKED = ["ローン", "借入", "借り入れ", "審査", "年収", "資産", "預金", "貯金", "収入", "融資", "返済", "債務", "与信", "勤続", "自己資金", "頭金", "金利", "銀行", "保証"];
+const BLOCKED = ["ローン", "借入", "借り入れ", "審査", "資産", "預金", "貯金", "融資", "返済", "債務", "与信", "勤続", "自己資金", "頭金", "金利", "銀行", "保証"];
 export function isBlockedColumn(header: string) {
   return BLOCKED.some((w) => header.includes(w));
 }
@@ -82,7 +84,7 @@ export function parseDateJst(raw: string | null | undefined): string | null {
   return Number.isNaN(Date.parse(iso)) ? null : new Date(iso).toISOString();
 }
 
-const PREFS = ["北海道", "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県", "茨城県", "栃木県", "群馬県", "埼玉県", "千葉県", "東京都", "神奈川県", "新潟県", "富山県", "石川県", "福井県", "山梨県", "長野県", "岐阜県", "静岡県", "愛知県", "三重県", "滋賀県", "京都府", "大阪府", "兵庫県", "奈良県", "和歌山県", "鳥取県", "島根県", "岡山県", "広島県", "山口県", "徳島県", "香川県", "愛媛県", "高知県", "福岡県", "佐賀県", "長崎県", "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県"];
+export const PREFS = ["北海道", "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県", "茨城県", "栃木県", "群馬県", "埼玉県", "千葉県", "東京都", "神奈川県", "新潟県", "富山県", "石川県", "福井県", "山梨県", "長野県", "岐阜県", "静岡県", "愛知県", "三重県", "滋賀県", "京都府", "大阪府", "兵庫県", "奈良県", "和歌山県", "鳥取県", "島根県", "岡山県", "広島県", "山口県", "徳島県", "香川県", "愛媛県", "高知県", "福岡県", "佐賀県", "長崎県", "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県"];
 /** 「東京」「東京都港区…」→「東京都」 */
 export function normalizePref(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -123,15 +125,61 @@ export function parseBirthDate(raw: string | null | undefined, today = new Date(
   return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
-/** 年齢 → 生まれ年（概算、JST の今年基準） */
+/**
+ * 年齢 → 生まれ年（概算）。「35」「35歳」のほか、「30代」「30代前半」「30代後半」「50代以上」にも対応する
+ * （前半は +2、後半は +7、それ以外は +5 歳として計算）。基準日は問合せ日（なければ今日、JST）。
+ */
 export function birthYearFromAge(raw: string | null | undefined, today = new Date()): number | null {
   if (!raw) return null;
-  const m = toHalfWidth(String(raw)).trim().match(/^(\d{1,3})\s*(歳|才)?$/);
-  if (!m) return null;
-  const a = Number(m[1]);
+  const s = toHalfWidth(String(raw)).trim().replace(/\s/g, "");
+  let a: number;
+  const n = s.match(/^(\d{1,3})(歳|才)?$/);
+  const d = s.match(/^(\d)0(代|台)(前半|半ば|後半)?(以上)?$/);
+  if (n) a = Number(n[1]);
+  else if (d) a = Number(d[1]) * 10 + (d[3] === "前半" ? 2 : d[3] === "後半" ? 7 : 5);
+  else return null;
   if (a < 15 || a > 110) return null;
   const jstYear = new Date(today.getTime() + 9 * 3600_000).getUTCFullYear();
   return jstYear - a;
+}
+
+/** 年収の帯（万円）。金額そのものは保存しない */
+export const INCOME_BANDS = {
+  u100: "100万円未満",
+  "100": "100〜199万円",
+  "200": "200〜299万円",
+  "300": "300〜399万円",
+  "400": "400〜499万円",
+  "500plus": "500万円以上",
+} as const;
+export type IncomeBand = keyof typeof INCOME_BANDS;
+
+function bandOf(man: number): IncomeBand {
+  if (man < 100) return "u100";
+  if (man >= 500) return "500plus";
+  return String(Math.floor(man / 100) * 100) as IncomeBand;
+}
+
+/**
+ * 年収 → 帯。「300～399万円」「300万円〜399万円」「100万円未満」「500万円以上」「510」（万円）「5100000」（円）に対応。
+ * 範囲は下限で帯を決める。判定できなければ null。
+ */
+export function parseIncomeBand(raw: string | null | undefined): IncomeBand | null {
+  if (!raw) return null;
+  const s = toHalfWidth(String(raw)).trim().replace(/[\s,]/g, "").replace(/[〜～~ー－-]/g, "~");
+  if (/^(\d+)万円?未満$/.test(s)) {
+    const v = Number(s.match(/^(\d+)/)![1]);
+    return v <= 100 ? "u100" : bandOf(v - 1);
+  }
+  const r = s.match(/^(\d+)(万円?|円)?(以上|~)/);
+  if (r) return bandOf(r[2] === "円" ? Number(r[1]) / 10000 : Number(r[1]));
+  const p = s.match(/^(\d+)(万円?|円)?$/);
+  if (p) {
+    const v = Number(p[1]);
+    const man = p[2] === "円" || (!p[2] && v >= 10000) ? v / 10000 : v;
+    return man > 0 && man < 100000 ? bandOf(man) : null;
+  }
+  return null;
 }
 
 export type ConsentRule = { column: number; grantedValues: string[]; deniedValues: string[] };
@@ -152,6 +200,7 @@ export type ImportRow = {
   gender: "male" | "female" | "other" | null;
   birthDate: string | null;
   birthYear: number | null;
+  incomeBand: IncomeBand | null;
 };
 
 export type RowResult = { ok: true; row: ImportRow; warnings: string[] } | { ok: false; reason: string };
@@ -202,8 +251,11 @@ export function convertRow(r: string[], map: Mapping, consent?: ConsentRule | nu
   const birthDate = parseBirthDate(bdRaw);
   if (bdRaw && !birthDate) warnings.push("生年月日の形式が不正");
   const ageRaw = cell(r, map.age);
-  const birthYear = birthDate ? Number(birthDate.slice(0, 4)) : birthYearFromAge(ageRaw);
+  const birthYear = birthDate ? Number(birthDate.slice(0, 4)) : birthYearFromAge(ageRaw, inquiredAt ? new Date(inquiredAt) : new Date());
   if (!birthDate && ageRaw && birthYear === null) warnings.push("年齢の形式が不正");
+  const incomeRaw = cell(r, map.income);
+  const incomeBand = parseIncomeBand(incomeRaw);
+  if (incomeRaw && !incomeBand) warnings.push("年収の形式が不正");
   const prefRaw = cell(r, map.pref);
   return {
     ok: true,
@@ -224,6 +276,7 @@ export function convertRow(r: string[], map: Mapping, consent?: ConsentRule | nu
       gender,
       birthDate,
       birthYear,
+      incomeBand,
     },
   };
 }

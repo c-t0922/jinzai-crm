@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { birthYearFromAge, convertRow, guessMapping, isBlockedColumn, normalizeGender, normalizePhoneJp, normalizePref, parseBirthDate, parseDateJst, splitName } from "@/lib/import/normalize";
+import { birthYearFromAge, parseIncomeBand, convertRow, guessMapping, isBlockedColumn, normalizeGender, normalizePhoneJp, normalizePref, parseBirthDate, parseDateJst, splitName } from "@/lib/import/normalize";
 
 describe("電話番号の正規化（架空の番号）", () => {
   it.each([
@@ -30,11 +30,11 @@ describe("その他の正規化", () => {
 });
 
 describe("取り込み禁止の列", () => {
-  it.each(["住宅ローン審査結果", "借入状況", "年収", "自己資金", "金融資産"])("%s は取り込まない", (h) => expect(isBlockedColumn(h)).toBe(true));
-  it.each(["氏名", "電話番号", "都道府県"])("%s は取り込める", (h) => expect(isBlockedColumn(h)).toBe(false));
+  it.each(["住宅ローン審査結果", "借入状況", "自己資金", "金融資産", "借入額", "事前審査取得日"])("%s は取り込まない", (h) => expect(isBlockedColumn(h)).toBe(true));
+  it.each(["氏名", "電話番号", "都道府県", "年収"])("%s は取り込める", (h) => expect(isBlockedColumn(h)).toBe(false));
   it("推測でも禁止列は選ばれない", () => {
     const m = guessMapping(["レコード番号", "氏名", "携帯電話", "住宅ローン審査結果", "年収"]);
-    expect(m).toEqual({ recordId: 0, fullName: 1, phone1: 2 });
+    expect(m).toEqual({ recordId: 0, fullName: 1, phone1: 2, income: 4 });
   });
 });
 
@@ -78,6 +78,31 @@ describe("性別・生年月日・年齢", () => {
     expect(birthYearFromAge("３５歳", today)).toBe(1991);
     expect(birthYearFromAge("5", today)).toBeNull();
     expect(birthYearFromAge("abc", today)).toBeNull();
+  });
+  it("「30代前半」などの年代表記を概算の生まれ年にする", () => {
+    const today = new Date("2026-06-01T00:00:00+09:00");
+    expect(birthYearFromAge("20代前半", today)).toBe(2004);
+    expect(birthYearFromAge("30代後半", today)).toBe(1989);
+    expect(birthYearFromAge("30台後半", today)).toBe(1989);
+    expect(birthYearFromAge("50代", today)).toBe(1971);
+    expect(birthYearFromAge("60代以上", today)).toBe(1961);
+    expect(birthYearFromAge("はなこ", today)).toBeNull();
+  });
+  it("年齢は問合せ日を基準にする", () => {
+    const r = convertRow(["1", "山田 花子", "30代前半", "2022-02-17"], { recordId: 0, fullName: 1, age: 2, inquiredAt: 3 });
+    expect(r.ok && r.row.birthYear).toBe(1990);
+  });
+  it.each([
+    ["300～399万円", "300"], ["200万円〜299万円", "200"], ["300~499万", "300"], ["100万円未満", "u100"],
+    ["500万円以上", "500plus"], ["700万円以上", "500plus"], ["600～699万円", "500plus"], ["510", "500plus"],
+    ["4500000", "400"], ["４５０万円", "400"], ["不明", null], ["", null],
+  ])("年収 %s → 帯 %s", (raw, band) => expect(parseIncomeBand(raw)).toBe(band));
+  it("取り込み行に年収の帯が入る（金額は持たない）", () => {
+    const r = convertRow(["1", "山田 花子", "400～499万円"], { recordId: 0, fullName: 1, income: 2 });
+    expect(r.ok && r.row.incomeBand).toBe("400");
+    const r2 = convertRow(["2", "山田 太郎", "たくさん"], { recordId: 0, fullName: 1, income: 2 });
+    expect(r2.ok && r2.row.incomeBand).toBeNull();
+    expect(r2.ok && r2.warnings).toContain("年収の形式が不正");
   });
   it("取り込み行に性別・生年が入る（生年月日を優先）", () => {
     const r = convertRow(["1", "山田 花子", "女", "1990-04-01", "40"], { recordId: 0, fullName: 1, gender: 2, birthDate: 3, age: 4 });
