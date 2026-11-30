@@ -117,9 +117,9 @@ erDiagram
 | field_mappings★ | source_app_id, source_field, target_field, transform, allowed(bool) | 禁止項目は allowed=false 固定 |
 | webhook_events★ | provider, event_id, received_at, processed_at | UNIQUE(provider, event_id) で重複排除 |
 | audit_logs | actor_id, action, target_type, target_id, diff jsonb(個人情報はマスク), ip, user_agent, occurred_at | **月次パーティション**, INDEX(actor_id, occurred_at), INDEX(target_type, target_id) |
-| dm_campaigns | name, subject, body, filter_definition jsonb, status(ready/paused/done), target_count, created_by | P2-DM-01。DM（メール）配信 |
-| dm_recipients | campaign_id, contact_id, token(UNIQUE), status(queued/sending/sent/failed/skipped), sent_at, response(call_wanted/not_interested/opt_out), preferred_time, responded_at | UNIQUE(campaign_id, contact_id)。活動履歴として contacts と分離 |
-| dm_optouts | email_hash(UNIQUE), contact_id, source | 配信停止。メールアドレスのハッシュで管理 |
+| dm_campaigns | name, channel(email/sms), subject, body, filter_definition jsonb, status(ready/paused/done), target_count, created_by | P2-DM-01。DM（メール）配信 |
+| dm_recipients | campaign_id, contact_id, token(UNIQUE), status(queued/sending/sent/failed/skipped), sent_at, response(call_wanted/replied/not_interested/opt_out), preferred_time, reply_text, device_key(SMS の送信端末), responded_at | UNIQUE(campaign_id, contact_id)。活動履歴として contacts と分離 |
+| dm_optouts | email_hash(UNIQUE), phone_hash(UNIQUE), contact_id, source | 配信停止。メールアドレスのハッシュで管理 |
 | export_logs★ | actor_id, resource, filter jsonb, row_count, reason, exported_at | |
 | login_history★ | user_id, event(login/logout/failed/mfa), ip, user_agent, occurred_at | |
 | kpi_daily★ | date(JST), user_id, team_id, call_list_id, source, hour, calls, unique_contacts, connects, appointments, talk_sec | 集計キャッシュ。UNIQUE(全次元) |

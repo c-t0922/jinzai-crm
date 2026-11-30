@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(88);
+select plan(108);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -227,6 +227,41 @@ select ok(exists(select 1 from dm_optouts o join dm_tok t on t.contact_id = o.co
 select ok(not exists(select 1 from dm_recipients r join dm_tok t on t.contact_id = r.contact_id
   where r.campaign_id = dm_campaign_create('二回目', 'x', 'x', '{}'::jsonb, 10000)), '反応済み・配信停止・最近送った人には再送しない');
 select pg_temp.logout();
+
+-- ---------- DM を SMS で送る（P2-DM-02） ----------
+select pg_temp.login('caller01@example.test');
+select throws_ok($$select dm_claim_sms_batch(gen_random_uuid(), array['1'], 1)$$, '42501', null, '架電担当は SMS を送れない');
+select throws_ok($$select dm_sms_webhook_set(repeat('a', 64))$$, '42501', null, '架電担当は SMS の受信設定を変えられない');
+select pg_temp.logout();
+select pg_temp.login('admin@example.test');
+select ok((dm_preview('{}'::jsonb, 'sms')->>'eligible')::int > 0, 'SMS の対象者数を確認できる');
+select throws_ok($$select dm_campaign_create('長すぎ', '', repeat('あ', 301), '{}'::jsonb, 5, 'sms')$$, '22023', null, 'SMS の本文は 300 文字まで');
+select lives_ok($$select dm_settings_update('{"sender_name":"テスト社","sender_email":"","sender_address":"東京都千代田区1-1","sender_contact":"03-0000-0000","daily_limit":300,"resend_interval_days":30,"sms_daily_limit_per_device":1,"sms_interval_seconds":30}'::jsonb)$$, 'SMS の端末ごとの上限・間隔を設定できる');
+create temp table sms_t as select dm_campaign_create('SMSテスト', '', '{姓}様 ご案内', '{}'::jsonb, 4, 'sms') as cid;
+grant select on sms_t to authenticated, anon;
+select ok(not exists(select 1 from dm_recipients r where r.campaign_id = (select cid from sms_t) and not exists(select 1 from contact_phones p where p.contact_id = r.contact_id and p.is_valid and p.phone_e164 ~ '^\+81[789]0')), 'SMS の対象は携帯番号がある人だけ');
+select throws_ok($$select dm_claim_batch((select cid from sms_t), 5)$$, '22023', null, 'SMS の配信をメールとして送ることはできない');
+create temp table sms_c as select dm_claim_sms_batch((select cid from sms_t), array['1','2'], 1) as j;
+grant select on sms_c to authenticated, anon;
+select is(jsonb_array_length((select j from sms_c)->'items'), 2, '1 回の送信で端末ごとに 1 通ずつ取り出す');
+select is((select count(distinct x->>'deviceKey') from jsonb_array_elements((select j from sms_c)->'items') x)::int, 2, '送信する端末を割り振る');
+select ok((select bool_and((x->>'phone') ~ '^\+81[789]0') from jsonb_array_elements((select j from sms_c)->'items') x), '宛先は携帯番号');
+select is(dm_record_results((select jsonb_agg(jsonb_build_object('id', x->>'id', 'ok', true, 'provider', 'mock')) from jsonb_array_elements((select j from sms_c)->'items') x)), 2, 'SMS の送信結果を記録できる');
+select is(dm_claim_sms_batch((select cid from sms_t), array['1','2'], 1)->>'reason', 'daily_limit', '端末ごとの 1 日の上限で止まる');
+select is(dm_classify_sms_reply(' はい、お願いします '), 'call_wanted', '「はい」の返信は電話希望');
+select is(dm_classify_sms_reply('配信停止してください'), 'opt_out', '「停止」の返信は配信停止');
+select is(dm_classify_sms_reply('どちら様ですか？'), 'replied', 'それ以外の返信は要確認');
+select lives_ok($$select dm_sms_webhook_set(encode(extensions.digest('testkey_abcdefghijklmnopqrstu', 'sha256'), 'hex'))$$, '返信受け取りの鍵を登録できる');
+create temp table sms_ph as select x->>'phone' as phone, (x->>'id')::uuid as rid from jsonb_array_elements((select j from sms_c)->'items') x;
+grant select on sms_ph to authenticated, anon;
+select pg_temp.logout();
+
+set local role anon;
+select is(dm_sms_inbound('wrongkey_abcdefghijklmnopqrst', (select phone from sms_ph order by rid limit 1), 'はい'), 'unauthorized', '鍵が違う返信は記録しない');
+select is(dm_sms_inbound('testkey_abcdefghijklmnopqrstu', (select phone from sms_ph order by rid limit 1), 'はい'), 'call_wanted', '「はい」の返信で電話希望になる');
+select is(dm_sms_inbound('testkey_abcdefghijklmnopqrstu', (select phone from sms_ph order by rid desc limit 1), '停止'), 'opt_out', '「停止」の返信で配信停止になる');
+reset role;
+select ok(exists(select 1 from dm_optouts o where o.phone_hash = phone_hash((select phone from sms_ph order by rid desc limit 1))), '配信停止は電話番号で記録される');
 
 select * from finish();
 rollback;

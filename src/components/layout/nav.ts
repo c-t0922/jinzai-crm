@@ -15,7 +15,7 @@ export const NAV: NavGroup[] = [
       { href: "/call-center", label: "架電センター", icon: "PhoneCall", perm: "callcenter.use" },
       { href: "/contacts", label: "顧客一覧", icon: "Users", perm: "contacts.view" },
       { href: "/call-lists", label: "架電リスト管理", icon: "ListChecks", perm: "calllists.manage" },
-      { href: "/dm", label: "DM配信（メール）", icon: "Mail", perm: "dm.manage" },
+      { href: "/dm", label: "DM配信（メール・SMS）", icon: "Mail", perm: "dm.manage" },
       { href: "/appointments", label: "アポイント管理", icon: "CalendarCheck", perm: "appointments.view" },
       { href: "/calendar", label: "カレンダー", icon: "CalendarDays", perm: "appointments.view" },
       { href: "/tasks", label: "タスク管理", icon: "CheckSquare", perm: "appointments.view" },
