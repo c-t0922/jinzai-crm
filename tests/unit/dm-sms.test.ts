@@ -23,3 +23,21 @@ describe("DM SMS", () => {
     expect(parseAccounts(undefined)).toEqual([]);
   });
 });
+
+describe("DM 文面のひな形（P2-DM-03）", () => {
+  it("どのひな形も宛名（姓）を必ず含み、SMS は文字数の上限内", async () => {
+    const { DM_TEMPLATES } = await import("@/lib/dm-templates");
+    const { hasNamePlaceholder, personalize } = await import("@/lib/dm-email");
+    const { SMS_BODY_MAX } = await import("@/lib/dm-sms");
+    for (const t of DM_TEMPLATES) {
+      expect(hasNamePlaceholder(t.sms)).toBe(true);
+      expect([...t.sms].length).toBeLessThanOrEqual(SMS_BODY_MAX);
+      expect(personalize(t.sms, "山田")).not.toContain("{姓}");
+    }
+  });
+
+  it("SMS の末尾に専用ページ（予約）への案内を付ける", () => {
+    const t = buildDmSms({ body: "{姓}様へ", lastName: "佐藤", senderName: "テスト社", origin: "https://crm.example", token: "tok_ABCDEFGHIJKLMNOPQRSTU" });
+    expect(t).toContain("専用ページ");
+  });
+});

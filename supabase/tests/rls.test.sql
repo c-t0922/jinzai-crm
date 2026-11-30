@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(117);
+select plan(127);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -215,19 +215,37 @@ select is(dm_record_results((select jsonb_agg(jsonb_build_object('id', id, 'ok',
 select is(dm_claim_batch((select cid from dm_t), 50)->>'reason', 'done', '送り終えた配信は完了になる');
 create temp table dm_tok as select token, contact_id from dm_recipients where campaign_id = (select cid from dm_t) order by id limit 2;
 grant select on dm_tok to authenticated, anon;
+create temp table dm_tok3 as select token from dm_recipients where campaign_id = (select cid from dm_t) order by id offset 2 limit 1;
+grant select on dm_tok3 to authenticated, anon;
+select lives_ok($$select dm_booking_update('{"weekdays":[1,2,3,4,5],"start_hour":10,"end_hour":19,"slot_minutes":60,"capacity":1,"days_ahead":14,"lead_hours":2,"valid_days":14}'::jsonb)$$, '管理者は予約カレンダーの受付枠を設定できる');
 select pg_temp.logout();
+create temp table dm_slot as select (x->>'at')::timestamptz as at
+  from jsonb_array_elements(dm_reply_view((select token from dm_tok order by token limit 1))->'slots') d, jsonb_array_elements(d->'slots') x
+  where (x->>'ok')::boolean order by 1 limit 1;
+grant select on dm_slot to authenticated, anon;
 
 set local role anon;
-select ok(dm_reply_view((select token from dm_tok order by token limit 1)) is not null and not (dm_reply_view((select token from dm_tok order by token limit 1)) ? 'name'), '本人の反応ページは個人情報を返さない');
+select ok(dm_reply_view((select token from dm_tok order by token limit 1)) ? 'lastName'
+  and not (dm_reply_view((select token from dm_tok order by token limit 1)) ?| array['name', 'firstName', 'phone', 'email', 'address']), '専用ページは宛名（姓）だけを返し、ほかの個人情報は返さない');
+select ok(jsonb_array_length(dm_reply_view((select token from dm_tok order by token limit 1))->'slots') > 0, '専用ページに予約できる日時の一覧が出る');
 select ok(dm_reply_submit((select token from dm_tok order by token limit 1), 'call_wanted', 'weekend'), '本人はログインなしで「電話希望」を送れる');
 select ok(dm_reply_submit((select token from dm_tok order by token desc limit 1), 'opt_out'), '本人はログインなしで配信停止できる');
 select ok(not dm_reply_submit('AAAAAAAAAAAAAAAAAAAAAAAA', 'call_wanted'), '存在しないトークンでは記録されない');
+select ok(dm_mark_opened((select token from dm_tok3)), '専用ページの表示（開封）を記録できる');
+select ok(not dm_mark_opened('AAAAAAAAAAAAAAAAAAAAAAAA'), '存在しないトークンの開封は記録されない');
+select is(dm_book((select token from dm_tok order by token limit 1), (select at from dm_slot), 'within_3m', '土日休み希望')->>'ok', 'true', '本人はカレンダーから電話の日時を予約できる');
+select is(dm_book((select token from dm_tok order by token desc limit 1), (select at from dm_slot))->>'reason', 'full', '1 枠の人数を超える予約はできない');
+select is(dm_book((select token from dm_tok order by token limit 1), (select at from dm_slot) + interval '1 minute')->>'reason', 'full', '受付枠にない日時は予約できない');
 select throws_ok('select count(*) from dm_recipients', '42501', null, '匿名は DM の送信先を読めない');
 reset role;
 
 select pg_temp.login('admin@example.test');
 select is((cl_preview('{"op":"and","rules":[{"field":"dm_response","operator":"in","value":["call_wanted"]}]}'::jsonb)->>'matched')::int, 1, '架電リストの条件で DM の電話希望者を抽出できる');
 select ok(exists(select 1 from dm_optouts o join dm_tok t on t.contact_id = o.contact_id), '配信停止はメールアドレスで記録される');
+select ok((select bool_and(c.next_call_at = r.booked_slot or c.queue_state not in ('new', 'recall')) from dm_recipients r join contacts c on c.id = r.contact_id
+  where r.token = (select token from dm_tok order by token limit 1)), '予約した人は予約の日時から架電センターに出る');
+select ok((cl_preview('{"op":"and","rules":[{"field":"dm_response","operator":"in","value":["opened"]}]}'::jsonb)->>'matched')::int >= 1, '架電リストの条件で専用ページを見た人を抽出できる');
+select ok((dm_campaign_stats((select cid from dm_t))->0->>'booked')::int = 1 and (dm_campaign_stats((select cid from dm_t))->0->>'opened')::int >= 2, '配信ごとに開封数・予約数を集計できる');
 select ok(not exists(select 1 from dm_recipients r join dm_tok t on t.contact_id = r.contact_id
   where r.campaign_id = dm_campaign_create('二回目', 'x', 'x', '{}'::jsonb, 10000)), '反応済み・配信停止・最近送った人には再送しない');
 select pg_temp.logout();

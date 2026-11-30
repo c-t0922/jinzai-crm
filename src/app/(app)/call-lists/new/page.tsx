@@ -17,7 +17,7 @@ export default async function NewListPage({ searchParams }: { searchParams: Prom
       <PageBody>
         {from === "dm" ? (
           // DM 配信画面の「反応した人で架電リストを作成」から：電話希望の人だけを抽出した状態で開く
-          <ListBuilder teams={teams ?? []} initialName="DM 電話希望" initialGroup={{ op: "and", rules: [{ field: "dm_response", operator: "in", value: ["call_wanted"] }] }} />
+          <ListBuilder teams={teams ?? []} initialName="DM 予約・電話希望・ページを見た人" initialGroup={{ op: "and", rules: [{ field: "dm_response", operator: "in", value: ["call_wanted", "replied", "opened"] }] }} />
         ) : (
           <ListBuilder teams={teams ?? []} />
         )}

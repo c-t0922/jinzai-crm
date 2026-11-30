@@ -7,35 +7,25 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { fmtNum } from "@/lib/format";
-import { PLACEHOLDER_LAST_NAME, personalize } from "@/lib/dm-email";
+import { PLACEHOLDER_LAST_NAME, hasNamePlaceholder, personalize } from "@/lib/dm-email";
+import { DM_TEMPLATES } from "@/lib/dm-templates";
 import { buildDmSms, SMS_BODY_MAX, smsSegments } from "@/lib/dm-sms";
 import { cn } from "@/lib/utils";
 import { GroupEditor, clean, type Group } from "@/features/call-lists/list-builder";
 import { createCampaign, previewDm, type DmChannel, type DmPreview } from "@/server/domain/dm/actions";
 
-const DEFAULT_BODY = `${PLACEHOLDER_LAST_NAME}様
-
-以前、住まいのご相談でお問い合わせいただき、ありがとうございました。
-
-このたび、お仕事・転職のご相談を無料でお受けするサービスを始めました。
-「今の仕事を続けるか迷っている」「収入を上げたい」など、どんなことでもかまいません。
-
-ご興味があれば、下のボタンを押してください。担当者からお電話でご案内します。
-（押していただいた方にだけお電話します）`;
-
-const DEFAULT_SMS = `${PLACEHOLDER_LAST_NAME}様 以前住まいのご相談をいただいた方へ。お仕事・転職の無料相談を始めました。ご希望の方は「はい」と返信、または下のリンクからどうぞ。`;
-
 export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, senderName, origin }: { senderOk: boolean; smsSenderOk: boolean; dailyLimit: number; smsDailyLimit: number; senderName: string; origin: string }) {
   const router = useRouter();
   const [channel, setChannel] = useState<DmChannel>("sms");
-  const [smsBody, setSmsBody] = useState(DEFAULT_SMS);
+  const [tpl, setTpl] = useState(DM_TEMPLATES[0].key);
+  const [smsBody, setSmsBody] = useState(DM_TEMPLATES[0].sms);
   const [group, setGroup] = useState<Group>({ op: "and", rules: [{ field: "area_pref", operator: "in", value: [] }] });
   const [preview, setPreview] = useState<DmPreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [subject, setSubject] = useState("お仕事・転職の無料相談のご案内");
-  const [body, setBody] = useState(DEFAULT_BODY);
+  const [subject, setSubject] = useState(DM_TEMPLATES[0].subject);
+  const [body, setBody] = useState(DM_TEMPLATES[0].email);
   const [limit, setLimit] = useState(smsDailyLimit);
   const [pending, start] = useTransition();
   const json = JSON.stringify(clean(group));
@@ -58,6 +48,25 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
   const smsSample = buildDmSms({ body: smsBody, lastName: "山田", senderName: senderName || "（送信者名）", origin, token: "x".repeat(24) });
   const smsLen = [...smsBody].length;
   const canSend = isSms ? smsSenderOk : senderOk;
+  const nameOk = hasNamePlaceholder(isSms ? smsBody : body);
+  const applyTemplate = (key: string) => {
+    const t = DM_TEMPLATES.find((x) => x.key === key);
+    if (!t) return;
+    setTpl(key);
+    setSmsBody(t.sms);
+    setSubject(t.subject);
+    setBody(t.email);
+  };
+  const templatePicker = (
+    <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="文面のひな形">
+      <span className="text-xs text-slate-500">ひな形</span>
+      {DM_TEMPLATES.map((t) => (
+        <button key={t.key} type="button" role="radio" aria-checked={tpl === t.key} onClick={() => applyTemplate(t.key)}
+          className={cn("rounded-full border px-3 py-1 text-xs", tpl === t.key ? "border-accent-blue bg-blue-50 text-accent-blue" : "border-border bg-white text-slate-600 hover:bg-slate-50")}>{t.label}</button>
+      ))}
+    </div>
+  );
+  const nameWarning = nameOk ? null : <p role="alert" className="text-xs text-rose-600">宛名 {PLACEHOLDER_LAST_NAME} を本文に入れてください（相手の姓に置き換わります）。</p>;
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_340px]">
@@ -77,9 +86,11 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
           <>
           <CardHeader><CardTitle>SMS の内容</CardTitle><span className={cn("tabular text-xs", smsLen > SMS_BODY_MAX ? "text-rose-600" : "text-slate-500")}>{smsLen} / {SMS_BODY_MAX} 文字</span></CardHeader>
           <CardContent className="space-y-3">
-            <Field label="本文" htmlFor="dm-sms-body" hint={`${PLACEHOLDER_LAST_NAME} は相手の姓に置き換わります。返信用リンク・「停止と返信」・送信者名は自動で末尾に付きます。`}>
+            {templatePicker}
+            <Field label="本文" htmlFor="dm-sms-body" hint={`${PLACEHOLDER_LAST_NAME} は相手の姓に置き換わります。一人ひとり専用のページ（カレンダーで日時を予約）へのリンク・「停止と返信」・送信者名は自動で末尾に付きます。`}>
               <Textarea id="dm-sms-body" rows={5} required value={smsBody} onChange={(e) => setSmsBody(e.target.value)} />
             </Field>
+            {nameWarning}
             <div className="rounded-md border border-border bg-slate-50 p-3 text-sm">
               <p className="text-xs font-medium text-slate-600">受け取る人の見え方（例：山田様）・約{smsSegments(smsSample)}通分</p>
               <p className="mt-2 whitespace-pre-wrap break-all text-slate-700">{smsSample}</p>
@@ -91,15 +102,17 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
           <>
           <CardHeader><CardTitle>メールの内容</CardTitle></CardHeader>
           <CardContent className="space-y-3">
+            {templatePicker}
             <Field label="件名" htmlFor="dm-subject"><Input id="dm-subject" required maxLength={120} value={subject} onChange={(e) => setSubject(e.target.value)} /></Field>
-            <Field label="本文" htmlFor="dm-body" hint={`${PLACEHOLDER_LAST_NAME} は相手の姓に置き換わります。「電話で話を聞きたい」ボタン・配信停止リンク・送信者情報は自動で末尾に付きます。`}>
+            <Field label="本文" htmlFor="dm-body" hint={`${PLACEHOLDER_LAST_NAME} は相手の姓に置き換わります。専用ページ（カレンダーで日時を予約）へのボタン・配信停止リンク・送信者情報は自動で末尾に付きます。`}>
               <Textarea id="dm-body" rows={12} required maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} />
             </Field>
+            {nameWarning}
             <details className="rounded-md border border-border bg-slate-50 p-3 text-sm">
               <summary className="cursor-pointer text-xs font-medium text-slate-600">受け取る人の見え方（例：山田様）</summary>
               <p className="mt-2 font-medium">{personalize(subject, "山田")}</p>
               <p className="mt-2 whitespace-pre-wrap text-slate-700">{personalize(body, "山田")}</p>
-              <p className="mt-3 text-center"><span className="inline-block rounded-md bg-primary px-4 py-2 text-xs font-bold text-white">電話で詳しく話を聞きたい</span></p>
+              <p className="mt-3 text-center"><span className="inline-block rounded-md bg-primary px-4 py-2 text-xs font-bold text-white">専用ページでご案内を見る</span></p>
               <p className="mt-3 text-xs text-slate-500">送信者名・住所・問い合わせ先・配信停止リンク</p>
             </details>
           </CardContent>
@@ -120,6 +133,7 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
                   <dt className="text-slate-500">除外：利用許諾が未確認・不許諾</dt><dd className="tabular text-right text-violet-700">{fmtNum(preview?.excludedConsent)}</dd>
                   <dt className="text-slate-500">除外：架電禁止</dt><dd className="tabular text-right text-rose-700">{fmtNum(preview?.excludedSuppressed)}</dd>
                   <dt className="text-slate-500">除外：{isSms ? "携帯番号なし" : "メールなし"}</dt><dd className="tabular text-right">{fmtNum(preview?.excludedNoEmail)}</dd>
+                  <dt className="text-slate-500">除外：名前が読めない（宛名を入れられない）</dt><dd className="tabular text-right">{fmtNum(preview?.excludedNoName ?? 0)}</dd>
                   <dt className="text-slate-500">除外：配信停止・最近送信済み・反応済み</dt><dd className="tabular text-right">{fmtNum(preview?.excludedOther)}</dd>
                 </dl>
               </>
@@ -143,7 +157,7 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
                 <Input id="dm-max" type="number" min={1} max={10000} value={limit} onChange={(e) => setLimit(Number(e.target.value))} />
               </Field>
               {!canSend ? <p role="alert" className="text-xs text-rose-600">送信者情報が未設定です。DM配信の画面で先に設定してください（作成はできますが送信できません）。</p> : null}
-              <Button type="submit" className="w-full" disabled={pending || !name.trim() || (isSms ? !smsBody.trim() || smsLen > SMS_BODY_MAX : !subject.trim() || !body.trim()) || targets === 0}>
+              <Button type="submit" className="w-full" disabled={pending || !name.trim() || !nameOk || (isSms ? !smsBody.trim() || smsLen > SMS_BODY_MAX : !subject.trim() || !body.trim()) || targets === 0}>
                 {pending ? <Loader2 className="animate-spin" /> : <Send />} {fmtNum(targets)} 人で配信を作成
               </Button>
               <p className="text-xs text-slate-500">作成しただけでは送信されません。</p>

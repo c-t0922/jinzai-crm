@@ -9,7 +9,7 @@ test.describe("DM 配信", () => {
     await page.fill("#dm-email", "dm@example.test");
     await page.fill("#dm-addr", "東京都千代田区丸の内1-1-1");
     await page.fill("#dm-contact", "03-0000-0000");
-    await page.getByRole("button", { name: "保存" }).click();
+    await page.getByRole("button", { name: "保存", exact: true }).click();
     await expect(page.getByText("設定済み")).toBeVisible();
 
     await page.goto("/dm/new");
@@ -24,31 +24,42 @@ test.describe("DM 配信", () => {
 
     await page.getByTestId("dm-send").click();
     await expect(page.getByText(/3通送信/)).toBeVisible();
-    const [rcp] = await sql<{ token: string; contact_id: string }>(
-      "select token, contact_id from dm_recipients where campaign_id = $1 and status = 'sent' order by id limit 1", [campaignId]);
-    expect(rcp).toBeTruthy();
+    const [rcp, rcp2] = await sql<{ token: string; contact_id: string; last_name: string }>(
+      "select r.token, r.contact_id, c.last_name from dm_recipients r join contacts c on c.id = r.contact_id where r.campaign_id = $1 and r.status = 'sent' order by r.id limit 2", [campaignId]);
+    expect(rcp && rcp2).toBeTruthy();
 
-    // 本人（未ログイン）がメールのボタンを押す
+    // 本人（未ログイン）が専用ページを開き、日時を決めずに「電話希望」を送る
     const anon = await browser.newContext();
     const p2 = await anon.newPage();
     await p2.goto(`/r/${rcp.token}`);
+    await expect(p2.getByTestId("lp-name")).toContainText(rcp.last_name);
+    await p2.getByRole("button", { name: "日時を決めずに相談したい" }).click();
     await p2.getByLabel("土日").check();
     await p2.getByTestId("reply-call").click();
     await expect(p2.getByText("ありがとうございます")).toBeVisible();
+
+    // 別の人はカレンダーで日時を予約する
+    await p2.goto(`/r/${rcp2.token}`);
+    await p2.getByRole("radiogroup", { name: "時間" }).getByRole("radio").and(p2.locator(":enabled")).first().click();
+    await p2.getByTestId("lp-book").click();
+    await expect(p2.getByTestId("lp-booked")).toContainText("ご予約を受け付けました");
     await anon.close();
+    await expect.poll(async () => (await sql<{ booked_slot: string | null; opened_at: string | null }>("select booked_slot, opened_at from dm_recipients where token = $1", [rcp2.token]))[0].booked_slot).not.toBeNull();
 
     await page.reload();
-    await expect(page.getByTestId("dm-call-wanted")).toContainText("1");
-    await expect(page.getByText("電話希望").first()).toBeVisible();
-    await page.getByRole("link", { name: "電話希望の人で架電リストを作成" }).click();
-    await expect(page.locator("#name")).toHaveValue("DM 電話希望");
+    await expect(page.getByTestId("dm-call-wanted")).toContainText("2");
+    await expect(page.getByTestId("dm-opened")).toContainText("2");
+    await expect(page.getByText("予約", { exact: true }).first()).toBeVisible();
+    await page.getByRole("link", { name: "この人たちで架電リストを作成" }).click();
+    await expect(page.locator("#name")).toHaveValue("DM 予約・電話希望・ページを見た人");
     await expect(page.getByText("条件に一致").locator("xpath=following-sibling::dd[1]")).not.toHaveText("0");
   });
 
-  test("開いただけでは記録されず、配信停止は確認後に記録される", async ({ page }) => {
+  test("開くと開封が記録され、反応は記録されない。配信停止は確認後に記録される", async ({ page }) => {
     const [r] = await sql<{ token: string; id: string }>("select token, id from dm_recipients where response is null and status = 'sent' limit 1");
     test.skip(!r, "送信済みの DM がない");
     await page.goto(`/r/${r.token}?a=stop`);
+    await expect.poll(async () => (await sql<{ opened_at: string | null }>("select opened_at from dm_recipients where id = $1", [r.id]))[0].opened_at).not.toBeNull();
     let [row] = await sql<{ response: string | null }>("select response from dm_recipients where id = $1", [r.id]);
     expect(row.response).toBeNull();
     await page.getByRole("button", { name: "配信を停止する" }).click();
@@ -63,7 +74,7 @@ test.describe("DM 配信", () => {
     await page.fill("#dm-addr", "東京都千代田区丸の内1-1-1");
     await page.fill("#dm-contact", "03-0000-0000");
     await page.fill("#dm-sms-interval", "5");
-    await page.getByRole("button", { name: "保存" }).click();
+    await page.getByRole("button", { name: "保存", exact: true }).click();
     await expect(page.getByText("今日 0 / 100 通").first()).toBeVisible();
 
     await page.goto("/dm/new");

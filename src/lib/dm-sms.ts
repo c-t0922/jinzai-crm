@@ -11,7 +11,7 @@ export function buildDmSms(input: { body: string; lastName: string | null; sende
   const urls = replyUrls(input.origin, input.token);
   return [
     personalize(input.body, input.lastName).trim(),
-    `▼詳しく聞きたい方はこちら`,
+    `▼専用ページ（日時のご予約）`,
     urls.reply,
     `配信停止は「停止」と返信`,
     input.senderName.trim(),
