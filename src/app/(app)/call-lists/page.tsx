@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Grid3x3, Plus } from "lucide-react";
 import { requireUser } from "@/server/auth/session";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { PageBody, PageHeader } from "@/components/layout/page";
@@ -26,7 +26,7 @@ export default async function CallListsPage() {
       <PageHeader
         title="架電リスト管理"
         description="条件で顧客を抽出し、チーム・担当者へ割り当てます"
-        actions={<Link href="/call-lists/new" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-white hover:bg-primary/90"><Plus className="size-4" /> リストを作成</Link>}
+        actions={<div className="flex gap-2"><Link href="/call-lists/segments" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"><Grid3x3 className="size-4" /> 区分ごとに作成</Link><Link href="/call-lists/new" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-white hover:bg-primary/90"><Plus className="size-4" /> リストを作成</Link></div>}
       />
       <PageBody>
         <div className="rounded-xl border border-border bg-white shadow-card">

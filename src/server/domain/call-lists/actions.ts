@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { authorize, AppError } from "@/server/auth/session";
 import { ruleSchema, type FilterNode } from "@/lib/filter-schema";
+import { segmentFilter, segmentName, UNKNOWN_PREF, type AgeKey, type EmpKey } from "@/lib/call-list-segments";
 
 type R<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -87,6 +88,64 @@ export async function refreshList(listId: string): Promise<R<number>> {
     if (error) throw new Error(error.message);
     revalidatePath(`/call-lists/${listId}`);
     return { ok: true, data };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ---- 区分表から一括作成（P2-CL-01：都道府県 → 雇用形態 → 年齢） ----
+const prefSchema = z.string().trim().min(1).max(10);
+const cellKeySchema = z.object({ emp: z.enum(["F", "S", "P", "D", "O"]), age: z.enum(["2", "3", "4", "5", "X"]) });
+
+export type PrefCount = { pref: string; n: number };
+export type SegmentCount = { emp: EmpKey; age: AgeKey; n: number; inList: number };
+
+export async function getPrefCounts(): Promise<R<PrefCount[]>> {
+  try {
+    await authorize("calllists.manage");
+    const supabase = await createSupabaseServer();
+    const { data, error } = await supabase.rpc("cl_segment_counts", { p_pref: null });
+    if (error) throw new Error(error.message);
+    return { ok: true, data: z.array(z.object({ pref: z.string(), n: z.number() })).parse(data ?? []) };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function getSegmentCounts(pref: string): Promise<R<{ cells: SegmentCount[]; existing: string[] }>> {
+  try {
+    await authorize("calllists.manage");
+    const p = prefSchema.parse(pref);
+    const supabase = await createSupabaseServer();
+    const [{ data, error }, lists] = await Promise.all([
+      supabase.rpc("cl_segment_counts", { p_pref: p }),
+      supabase.from("call_lists").select("name").neq("status", "archived").like("name", `${p === UNKNOWN_PREF ? "都道府県不明" : p}｜%`),
+    ]);
+    if (error) throw new Error(error.message);
+    const cells = z.array(cellKeySchema.extend({ n: z.number(), inList: z.number() })).parse(data ?? []);
+    return { ok: true, data: { cells, existing: (lists.data ?? []).map((l) => l.name) } };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** 選んだ区分を 1 区分 1 リストで作る。条件はサーバー側で組み立てる（画面から条件を受け取らない）。同名の稼働中リストがあれば作らない */
+export async function createSegmentList(pref: string, cell: { emp: EmpKey; age: AgeKey }): Promise<R<{ id: string | null; name: string; skipped: boolean }>> {
+  try {
+    await authorize("calllists.manage");
+    const p = prefSchema.parse(pref);
+    const c = cellKeySchema.parse(cell);
+    const name = segmentName(p, c.emp, c.age);
+    const supabase = await createSupabaseServer();
+    const { data: dup } = await supabase.from("call_lists").select("id").eq("name", name).neq("status", "archived").limit(1);
+    if (dup?.length) return { ok: true, data: { id: dup[0].id, name, skipped: true } };
+    const { data, error } = await supabase.rpc("cl_create", {
+      p_name: name, p_filter: segmentFilter(p, c.emp, c.age), p_type: "static", p_team: null, p_priority: 100,
+      p_description: "区分表から作成（都道府県 → 雇用形態 → 年齢）",
+    });
+    if (error) throw new Error(error.message);
+    revalidatePath("/call-lists");
+    return { ok: true, data: { id: data, name, skipped: false } };
   } catch (e) {
     return fail(e);
   }
