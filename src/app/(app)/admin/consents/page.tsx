@@ -33,12 +33,12 @@ export default async function ConsentsPage() {
       <PageBody className="space-y-4">
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="利用許諾の状況">
           {STATUSES.map((s, i) => (
-            <Link key={s} href={`/contacts?consent=${s}`} className="rounded-lg border border-border bg-white p-4 hover:border-accent-blue/50">
+            <Link key={s} href={`/contacts?consent=${s}`} className="rounded-xl border border-border bg-white shadow-card p-4 hover:border-accent-blue/50">
               <ConsentBadge status={s} />
               <p className="tabular mt-2 text-2xl font-semibold">{fmtNum(counts.error ? null : Number((counts.data as Record<string, number> | null)?.[s] ?? 0))}</p>
             </Link>
           ))}
-          <div className="rounded-lg border border-border bg-white p-4">
+          <div className="rounded-xl border border-border bg-white shadow-card p-4">
             <span className="text-xs font-medium text-rose-700">架電禁止（有効）</span>
             <p className="tabular mt-2 text-2xl font-semibold">{fmtNum(suppCount.count)}</p>
           </div>

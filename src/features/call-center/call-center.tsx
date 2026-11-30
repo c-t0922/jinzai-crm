@@ -3,8 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import Link from "next/link";
 import { toast } from "sonner";
 import {
-  AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, ExternalLink, Headphones, Keyboard, Loader2, Mic, MicOff,
-  Copy, Phone, PhoneCall, PhoneMissed, PhoneOff, RefreshCw, SkipForward, WifiOff,
+  AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, ExternalLink, Headphones, History, Keyboard, Loader2, Mic, MicOff,
+  Copy, Phone, PhoneCall, PhoneMissed, PhoneOff, RefreshCw, SkipForward, Sparkles, WifiOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/states";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtDateTime, fmtDuration } from "@/lib/format";
 import { BLOCK_REASON_LABEL, fieldsFor, validateResult, type ResultMaster, type SaveResultInput } from "@/lib/call-result";
-import { fromLocalInput, presetJst } from "@/lib/datetime-local";
+import { fromLocalInput, recallPresets } from "@/lib/datetime-local";
 import {
   endCall, getQueue, getSidePanel, heartbeat, nextContact, openContact, releaseContact, reportCallStatus, saveDraft, saveResult, startCall, todayStats,
   type ContactCard,
@@ -57,6 +57,13 @@ const ACTION_LABEL: Record<string, string> = {
   consent_review: "利用許諾の確認タスクを作成しました",
 };
 
+/** 結果ボタンのまとまり（カテゴリ→見出し）。並び順はマスタの表示順 */
+const RESULT_GROUPS: { label: string; categories: string[] }[] = [
+  { label: "つながらない", categories: ["unreachable"] },
+  { label: "つながった", categories: ["progress", "success"] },
+  { label: "終了・停止", categories: ["stop", "review", "untouched"] },
+];
+
 function uuid() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
@@ -74,6 +81,7 @@ export function CallCenter(props: {
   callingHours?: { enforce: boolean; days: number[]; start: string; end: string };
   initialContactId?: string;
   userName: string;
+  memoTemplates?: string[];
 }) {
   const { masters, scripts, advisors, isDemo } = props;
   const manual = props.ctiMode === "manual";
@@ -107,6 +115,9 @@ export function CallCenter(props: {
   const [mics, setMics] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [showKeys, setShowKeys] = useState(false);
+  // 保存のたびに増やし、実績の数字に小さなアニメーションをかける（気持ちの良いフィードバック）
+  const [bump, setBump] = useState(0);
+  const presets = useMemo(() => recallPresets(new Date(now), props.callingHours ?? undefined), [now, props.callingHours]);
   const [, startTransition] = useTransition();
 
   const device = useRef<CallDevice>(manual ? new ManualDevice() : new MockDevice());
@@ -297,6 +308,17 @@ export function CallCenter(props: {
     };
   }, [flushPending]);
 
+  // 通話中・結果の入力途中でページを閉じようとしたら確認する（入力の消失・保存漏れを防ぐ）
+  useEffect(() => {
+    const guard = (e: BeforeUnloadEvent) => {
+      if (inCall || (call && !saving) || (dirty.current && formRef.current.resultCode)) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [inCall, call, saving]);
+
   // ---------- 通話操作 ----------
   const onDeviceStatus = useCallback((callLogId: string, s: DeviceStatus) => {
     setCall((c) => {
@@ -360,10 +382,11 @@ export function CallCenter(props: {
     setForm((f) => ({ ...f, ...patch }));
   };
 
-  const save = useCallback(async () => {
+  const save = useCallback(async (override?: string) => {
     if (!contact || saving) return;
-    if (inCall && call?.status !== "in_progress") return toast.warning("呼出中です。終話してから保存してください");
-    const f = formRef.current;
+    if (inCall && call?.status !== "in_progress" && !override) return toast.warning("呼出中です。終話してから保存してください");
+    const f = override ? { ...formRef.current, resultCode: override } : formRef.current;
+    if (override) setForm(f);
     const m = masters.find((x) => x.code === f.resultCode);
     const input: SaveResultInput = {
       contactId: contact.id,
@@ -402,14 +425,35 @@ export function CallCenter(props: {
       else return toast.error("保存できませんでした。もう一度お試しください。");
     } else {
       clearLocalDraft(contact.id);
-      for (const a of res.data.actions) toast.success(ACTION_LABEL[a.type] ?? "保存しました", a.at ? { description: `次回：${fmtDateTime(a.at)}` } : undefined);
+      setBump((b) => b + 1);
+      if (m?.code === "appointment") {
+        const month = (stats?.monthAppointments ?? 0) + 1;
+        const goal = stats?.goalAppointments ?? null;
+        toast.success(goal && month === goal ? "今月のアポ目標を達成しました！" : "アポイント獲得！", {
+          description: `今月 ${month} 件目${goal ? `（目標 ${goal} 件）` : ""}。担当CAへ引き継ぎました`,
+          icon: <Sparkles className="size-4 text-emerald-600" />,
+        });
+        setStats((st) => (st ? { ...st, appointments: st.appointments + 1, monthAppointments: st.monthAppointments + 1 } : st));
+      } else {
+        const a = res.data.actions[0];
+        toast.success(`${m?.label ?? "結果"}で保存しました`, { description: a ? `${ACTION_LABEL[a.type] ?? ""}${a.at ? `（次回 ${fmtDateTime(a.at)}）` : ""}` : undefined, duration: 2500 });
+      }
     }
     // 次の顧客を最優先で表示し、キューと実績はその後に 1 回でまとめて更新する
     await loadNext(contact.id);
     startTransition(() => {
       void loadSide(tab);
     });
-  }, [contact, saving, inCall, call, masters, tab, loadSide, loadNext]);
+  }, [contact, saving, inCall, call, masters, tab, loadSide, loadNext, stats]);
+
+  /** 不在・話し中：通話を終了扱いにし、その結果で保存して次の顧客へ（1 タップ） */
+  const quickUnreachable = useCallback((code: "no_answer" | "busy") => {
+    if (!contact || saving) return;
+    const d = device.current;
+    if (d instanceof ManualDevice) d.mark(code);
+    else if (call?.status === "ringing") d.hangup();
+    void save(code);
+  }, [contact, saving, call, save]);
 
   const skip = useCallback(async () => {
     if (!contact || inCall) return;
@@ -441,6 +485,14 @@ export function CallCenter(props: {
         return;
       }
       if (isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Enter：結果を選んでいれば保存して次へ（ボタンにフォーカスがある時はボタン自身の動作を優先）
+      if (e.key === "Enter" && (e.target as HTMLElement | null)?.tagName !== "BUTTON" && (e.target as HTMLElement | null)?.tagName !== "A") {
+        if (formRef.current.resultCode) {
+          e.preventDefault();
+          save();
+        }
+        return;
+      }
       if (e.key === " ") {
         e.preventDefault();
         if (!call) dial();
@@ -462,21 +514,29 @@ export function CallCenter(props: {
   const elapsed = call ? Math.max(0, Math.floor(((call.endedAt ?? now) - (call.answeredAt ?? call.startedAt)) / 1000)) : 0;
   const script = scripts.find((s) => s.id === scriptId);
   const goalPct = stats?.goalAppointments ? Math.min(100, Math.round((stats.monthAppointments / stats.goalAppointments) * 100)) : null;
+  const unanswered = !!call && !inCall && (call.status === "no_answer" || call.status === "busy");
+  const last = contact?.history[0];
+  const groups = RESULT_GROUPS.map((g) => ({ ...g, items: masters.filter((m) => g.categories.includes(m.category)) })).filter((g) => g.items.length);
+  const grouped = new Set(groups.flatMap((g) => g.items.map((m) => m.code)));
+  const others = masters.filter((m) => !grouped.has(m.code));
+  if (others.length) groups.push({ label: "その他", categories: [], items: others });
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-surface">
-      {/* ステータスバー */}
-      <div className="flex h-10 shrink-0 items-center gap-4 overflow-x-auto whitespace-nowrap border-b border-border bg-white px-4 text-xs [&>*]:shrink-0">
+    <div className="flex h-full min-h-0 flex-col bg-surface" data-page="call-center">
+      {/* ステータスバー：今日の自分の実績（保存のたびに更新） */}
+      <div className="flex h-11 shrink-0 items-center gap-4 overflow-x-auto whitespace-nowrap border-b border-border bg-white px-4 text-xs [&>*]:shrink-0">
         <span className="hidden font-semibold text-slate-900 sm:inline">架電センター</span>
-        <span className="tabular text-slate-600">本日 架電 <b className="text-slate-900">{stats?.calls ?? "—"}</b></span>
-        <span className="tabular text-slate-600">接続 <b className="text-slate-900">{stats?.connects ?? "—"}</b></span>
-        <span className="tabular text-slate-600">アポ <b className="text-emerald-700">{stats?.appointments ?? "—"}</b></span>
-        <span className="hidden items-center gap-2 lg:flex">
-          <span className="text-slate-500">今月のアポ目標</span>
-          <span className="h-1.5 w-24 overflow-hidden rounded bg-slate-100" aria-hidden>
-            <span className="block h-full bg-accent-blue" style={{ width: `${goalPct ?? 0}%` }} />
+        <span className="tabular flex items-baseline gap-1 text-slate-500">今日 架電<b key={`c${bump}`} className="inline-block animate-pop text-[15px] text-slate-900">{stats?.calls ?? "—"}</b></span>
+        <span className="tabular flex items-baseline gap-1 text-slate-500">接続<b className="text-[15px] text-slate-900">{stats?.connects ?? "—"}</b>
+          <span className="hidden text-[11px] md:inline">{stats && stats.calls ? `（${Math.round((stats.connects / stats.calls) * 100)}%）` : ""}</span>
+        </span>
+        <span className="tabular flex items-baseline gap-1 text-slate-500">アポ<b key={`a${stats?.appointments ?? 0}`} className={cn("inline-block text-[15px] text-emerald-700", (stats?.appointments ?? 0) > 0 && "animate-pop")}>{stats?.appointments ?? "—"}</b></span>
+        <span className="hidden items-center gap-2 lg:flex" title="今月のアポイント獲得数と目標">
+          <span className="text-slate-500">今月のアポ</span>
+          <span className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label="今月のアポ目標の達成率" aria-valuenow={goalPct ?? 0} aria-valuemin={0} aria-valuemax={100}>
+            <span className={cn("block h-full rounded-full transition-[width] duration-500", goalPct !== null && goalPct >= 100 ? "bg-success" : "bg-accent-blue")} style={{ width: `${goalPct ?? 0}%` }} />
           </span>
-          <span className="tabular text-slate-700">{stats ? `${stats.monthAppointments} / ${stats.goalAppointments ?? "未設定"}` : "—"}</span>
+          <span className="tabular text-slate-700">{stats ? `${stats.monthAppointments} / ${stats.goalAppointments ?? "目標未設定"}` : "—"}</span>
         </span>
         <span className="ml-auto flex items-center gap-2">
           {pending > 0 ? <Badge tone="amber">未送信 {pending} 件</Badge> : null}
@@ -487,7 +547,7 @@ export function CallCenter(props: {
             <Headphones className="size-3.5" /> {mics === null ? "確認中" : mics > 0 ? `マイク ${mics}台` : "マイク未検出"}
           </span>}
           {isDemo ? <Badge tone="violet" data-testid="demo-badge" title="デモ通話（実際には発信されません）">デモ通話<span className="hidden sm:inline">（実際には発信されません）</span></Badge> : manual ? <Badge tone="navy" data-testid="manual-badge" title="手持ちの電話で発信し、結果をボタンで記録します">手持ち電話で発信</Badge> : <Badge tone="navy">実通話</Badge>}
-          <button type="button" onClick={() => setShowKeys((v) => !v)} className="rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="ショートカット一覧">
+          <button type="button" onClick={() => setShowKeys((v) => !v)} className="hidden rounded p-1 text-slate-500 hover:bg-slate-100 sm:block" aria-label="ショートカット一覧" aria-expanded={showKeys}>
             <Keyboard className="size-4" />
           </button>
         </span>
@@ -495,11 +555,11 @@ export function CallCenter(props: {
 
       {showKeys ? (
         <div className="border-b border-border bg-slate-50 px-4 py-2 text-xs text-slate-600">
-          <b>ショートカット</b>：Space 発信 ／ Ctrl+E 終話 ／ M ミュート ／ 数字・英字キー 結果選択（ボタン右下の文字） ／ Ctrl+Enter 保存して次へ ／ Ctrl+S 下書き保存 ／ ? この一覧
+          <b>ショートカット</b>：Space 発信 ／ 数字・英字キー 結果を選ぶ（ボタン右下の文字） ／ Enter 保存して次へ ／ Ctrl+E 終話 ／ M ミュート ／ Ctrl+S 下書き保存 ／ ? この一覧
         </div>
       ) : null}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)_340px]">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[240px_minmax(0,1fr)_360px] lg:overflow-hidden">
         {/* 左：キュー */}
         <section aria-label="架電リスト" className="hidden min-h-0 flex-col border-r border-border bg-white lg:flex">
           <div className="grid grid-cols-4 border-b border-border text-xs">
@@ -538,8 +598,8 @@ export function CallCenter(props: {
                     onClick={() => open(q.id)}
                     disabled={q.lockedByOther}
                     className={cn(
-                      "flex w-full flex-col gap-0.5 px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-50",
-                      contact?.id === q.id && "bg-blue-50/70 hover:bg-blue-50",
+                      "relative flex w-full flex-col gap-0.5 px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-50",
+                      contact?.id === q.id && "bg-blue-50/70 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-accent-blue hover:bg-blue-50",
                     )}
                   >
                     <span className="flex items-center justify-between gap-2">
@@ -549,7 +609,7 @@ export function CallCenter(props: {
                     <span className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
                       <span>{q.area ?? "—"} ・ {q.callCount}回</span>
                       {q.nextCallAt ? (
-                        <span className={cn("tabular", new Date(q.nextCallAt).getTime() <= now ? "text-amber-700" : "")}>
+                        <span className={cn("tabular", new Date(q.nextCallAt).getTime() <= now ? "font-medium text-amber-700" : "")}>
                           <CalendarClock className="mr-0.5 inline size-3" />
                           {fmtDateTime(q.nextCallAt)}
                         </span>
@@ -565,17 +625,17 @@ export function CallCenter(props: {
           </div>
         </section>
 
-        {/* 中央：顧客情報・架電操作 */}
-        <section aria-label="顧客情報と架電操作" className="flex min-h-0 flex-col overflow-y-auto">
+        {/* 中央：顧客情報・架電操作（スマホでは 顧客 → 結果入力 → スクリプト の順に並ぶ） */}
+        <section aria-label="顧客情報と架電操作" className="flex flex-col max-lg:contents lg:min-h-0 lg:overflow-y-auto">
           {loadingContact && !contact ? (
-            <div className="flex flex-1 items-center justify-center text-sm text-slate-500">
+            <div className="order-1 flex flex-1 items-center justify-center py-16 text-sm text-slate-500">
               <Loader2 className="mr-2 size-4 animate-spin" /> 次の顧客を読み込んでいます
             </div>
           ) : !contact ? (
             <EmptyState
-              className="flex-1"
-              title={noMore ? "架電可能な顧客がいません" : "顧客が選択されていません"}
-              description={noMore ? "本日の割り当て分は終了したか、再架電予定の時刻前です。左のリストから選択することもできます。" : undefined}
+              className="order-1 flex-1"
+              title={noMore ? "今かけられる顧客はいません" : "顧客が選択されていません"}
+              description={noMore ? "本日の割り当て分が終わったか、再架電の予定時刻より前です。お疲れさまでした。左のリストから選んで架電することもできます。" : undefined}
               action={
                 <Button variant="outline" size="sm" onClick={() => loadNext()}>
                   <RefreshCw /> 再読み込み
@@ -583,12 +643,12 @@ export function CallCenter(props: {
               }
             />
           ) : (
-            <div className="flex flex-col gap-3 p-4">
-              <div className="rounded-lg border border-border bg-white p-4">
+            <div className="flex flex-col gap-3 p-3 max-lg:contents md:p-4 lg:min-h-full">
+              <div key={contact.id} className="order-1 animate-rise rounded-xl border border-border bg-white p-4 shadow-card max-lg:m-3 max-lg:mb-0">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[11px] text-slate-500">{contact.kana}</p>
-                    <h2 className="flex items-center gap-2 text-lg font-semibold" data-testid="contact-name">
+                    <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight" data-testid="contact-name">
                       {contact.name}
                       <Link href={`/contacts/${contact.id}`} target="_blank" className="text-slate-400 hover:text-accent-blue" aria-label="顧客詳細を別タブで開く">
                         <ExternalLink className="size-4" />
@@ -612,9 +672,20 @@ export function CallCenter(props: {
                     <dt className="text-slate-500">流入経路</dt>
                     <dd className="max-w-48 truncate">{SOURCE_LABEL[contact.source] ?? contact.source}{contact.sourceDetail ? ` / ${contact.sourceDetail}` : ""}</dd>
                     <dt className="text-slate-500">架電回数</dt>
-                    <dd className="tabular">{contact.callCount} 回（最終 {fmtDateTime(contact.lastCalledAt)}）</dd>
+                    <dd className="tabular">{contact.callCount} 回</dd>
                   </dl>
                 </div>
+
+                {/* 前回の架電（履歴タブを開かなくても文脈が分かるように） */}
+                {last ? (
+                  <button type="button" onClick={() => setCenterTab("history")} className="mt-2 flex w-full items-center gap-2 rounded-md bg-surface px-2.5 py-1.5 text-left text-xs text-slate-600 hover:bg-surface-2">
+                    <History className="size-3.5 shrink-0 text-slate-400" aria-hidden />
+                    <span className="shrink-0">前回</span>
+                    <ResultBadge code={last.result} />
+                    <span className="tabular shrink-0 text-slate-500">{fmtDateTime(last.at)}・{last.user}</span>
+                    {last.memo ? <span className="min-w-0 truncate text-slate-700">「{last.memo}」</span> : null}
+                  </button>
+                ) : null}
 
                 {blockReason ? (
                   <p role="alert" className="mt-3 flex items-center gap-2 rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700">
@@ -626,11 +697,11 @@ export function CallCenter(props: {
                 <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
                   {!inCall ? (
                     <Button variant="success" size="lg" onClick={dial} disabled={!!call || !!blockReason || !online} data-testid="dial-button" className="min-w-36">
-                      <Phone /> {call ? "通話終了" : "発信"} <kbd className="ml-1 rounded bg-white/20 px-1 text-[10px]">Space</kbd>
+                      <Phone /> {call ? "通話終了" : "発信"} <kbd className="ml-1 hidden rounded bg-white/20 px-1 text-[10px] sm:inline">Space</kbd>
                     </Button>
                   ) : (
                     <Button variant="destructive" size="lg" onClick={hangup} data-testid="hangup-button" className="min-w-36">
-                      <PhoneOff /> 終話 <kbd className="ml-1 rounded bg-white/20 px-1 text-[10px]">Ctrl+E</kbd>
+                      <PhoneOff /> 終話 <kbd className="ml-1 hidden rounded bg-white/20 px-1 text-[10px] sm:inline">Ctrl+E</kbd>
                     </Button>
                   )}
                   {manual ? null : (
@@ -639,14 +710,14 @@ export function CallCenter(props: {
                     </Button>
                   )}
                   <div className="ml-1 flex flex-col">
-                    <span className="tabular text-xl font-semibold" data-testid="call-timer">{fmtDuration(elapsed)}</span>
+                    <span className={cn("tabular text-xl font-semibold", call?.status === "in_progress" && "text-emerald-700")} data-testid="call-timer">{fmtDuration(elapsed)}</span>
                     <span className="text-[11px] text-slate-500" data-testid="call-status">
                       {!call ? "待機中" : call.status === "dialing" ? "発信準備中…" : call.status === "ringing" ? "呼び出し中…" : call.status === "in_progress" ? "通話中" :
                         call.status === "no_answer" ? "応答なし" : call.status === "busy" ? "話し中" : call.status === "failed" ? "発信失敗" : "通話終了"}
                       {call?.isDemo ? "（デモ）" : ""}
                     </span>
                   </div>
-                  <Button variant="ghost" size="sm" className="ml-auto" onClick={skip} disabled={inCall}>
+                  <Button variant="ghost" size="sm" className="ml-auto" onClick={skip} disabled={inCall || saving}>
                     <SkipForward /> スキップ
                   </Button>
                 </div>
@@ -654,27 +725,39 @@ export function CallCenter(props: {
                   <ManualDialPanel
                     number={call.displayNumber}
                     status={call.status}
-                    onMark={(s) => (device.current as ManualDevice).mark(s)}
+                    saving={saving}
+                    onAnswered={() => (device.current as ManualDevice).mark("in_progress")}
+                    onQuick={quickUnreachable}
                   />
+                ) : null}
+                {unanswered ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3" role="status">
+                    <PhoneMissed className="size-4 text-amber-700" aria-hidden />
+                    <span className="text-sm text-amber-900">{call?.status === "busy" ? "話し中でした" : "応答がありませんでした"}</span>
+                    <Button size="sm" className="ml-auto" onClick={() => save()} disabled={saving} data-testid="quick-save-unanswered">
+                      {saving ? <Loader2 className="animate-spin" /> : null}
+                      {masters.find((m) => m.code === form.resultCode)?.label ?? "不在"}で保存して次へ <kbd className="ml-1 hidden rounded bg-white/20 px-1 text-[10px] sm:inline">Enter</kbd>
+                    </Button>
+                  </div>
                 ) : null}
               </div>
 
               {/* スクリプト／履歴 */}
-              <div className="rounded-lg border border-border bg-white">
-                <div className="flex items-center gap-1 border-b border-border px-2">
+              <div className="order-3 flex flex-col rounded-xl border border-border bg-white shadow-card max-lg:m-3 lg:min-h-[220px] lg:flex-1">
+                <div className="flex items-center gap-1 border-b border-border px-2" role="tablist">
                   {(["script", "history"] as const).map((k) => (
-                    <button key={k} type="button" onClick={() => setCenterTab(k)}
-                      className={cn("px-3 py-2 text-xs", centerTab === k ? "border-b-2 border-accent-blue font-semibold text-accent-blue" : "text-slate-500")}>
+                    <button key={k} type="button" role="tab" aria-selected={centerTab === k} onClick={() => setCenterTab(k)}
+                      className={cn("px-3 py-2 text-xs", centerTab === k ? "border-b-2 border-accent-blue font-semibold text-accent-blue" : "text-slate-500 hover:text-slate-800")}>
                       {k === "script" ? "トークスクリプト" : `架電履歴（${contact.history.length}）`}
                     </button>
                   ))}
                   {centerTab === "script" && scripts.length > 1 ? (
-                    <Select className="ml-auto h-7 w-auto text-xs" value={scriptId ?? ""} onChange={(e) => setScriptId(e.target.value)} aria-label="スクリプト選択">
+                    <Select className="ml-auto h-7 w-auto max-w-44 text-xs" value={scriptId ?? ""} onChange={(e) => setScriptId(e.target.value)} aria-label="スクリプト選択">
                       {scripts.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
                     </Select>
                   ) : null}
                 </div>
-                <div className="max-h-[300px] overflow-y-auto p-4">
+                <div className="max-h-[300px] overflow-y-auto p-4 lg:max-h-none lg:min-h-0 lg:flex-1">
                   {centerTab === "script" ? (
                     script ? (
                       <div className="space-y-2 text-[13px] leading-relaxed">
@@ -707,44 +790,51 @@ export function CallCenter(props: {
         </section>
 
         {/* 右：結果入力 */}
-        <section aria-label="架電結果と次回アクション" className="flex min-h-0 flex-col border-l border-border bg-white">
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">
-            <p className="mb-2 text-xs font-semibold text-slate-700">架電結果</p>
-            <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="架電結果" aria-invalid={!!errors.result}>
-              {masters.map((m) => {
-                const active = form.resultCode === m.code;
-                const tone = CATEGORY_TONE[m.category] ?? "slate";
-                return (
-                  <button
-                    key={m.code}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    disabled={!contact}
-                    onClick={() => update({ resultCode: m.code })}
-                    data-result={m.code}
-                    className={cn(
-                      "relative h-9 rounded-md border px-1.5 text-left text-[11.5px] leading-tight transition-colors disabled:opacity-40",
-                      active
-                        ? { slate: "border-slate-500 bg-slate-100", amber: "border-amber-500 bg-amber-50 text-amber-900", blue: "border-blue-600 bg-blue-50 text-blue-800", emerald: "border-emerald-600 bg-emerald-50 text-emerald-800", rose: "border-rose-600 bg-rose-50 text-rose-800", violet: "border-violet-600 bg-violet-50 text-violet-800", navy: "" }[tone]
-                        : "border-border hover:bg-slate-50",
-                    )}
-                  >
-                    {m.label}
-                    {m.shortcut_key ? <kbd className="absolute bottom-0.5 right-1 text-[9px] text-slate-400">{m.shortcut_key.toUpperCase()}</kbd> : null}
-                  </button>
-                );
-              })}
+        <section aria-label="架電結果と次回アクション" className="order-2 flex flex-col border-border bg-white max-lg:mx-3 max-lg:mt-3 max-lg:rounded-xl max-lg:border lg:min-h-0 lg:border-l">
+          <div className="p-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+            <div role="radiogroup" aria-label="架電結果" aria-invalid={!!errors.result} className="space-y-2.5">
+              {groups.map((g) => (
+                <div key={g.label}>
+                  <p className="mb-1 text-[11px] font-medium text-slate-500">{g.label}</p>
+                  <div className="grid grid-cols-3 gap-1">
+                    {g.items.map((m) => {
+                      const active = form.resultCode === m.code;
+                      const tone = CATEGORY_TONE[m.category] ?? "slate";
+                      return (
+                        <button
+                          key={m.code}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          disabled={!contact}
+                          onClick={() => update({ resultCode: m.code })}
+                          data-result={m.code}
+                          className={cn(
+                            "relative min-h-9 rounded-md border px-1.5 py-1 text-left text-[11.5px] leading-tight transition-[background-color,border-color,box-shadow] disabled:opacity-40 max-lg:min-h-11",
+                            active
+                              ? cn("font-medium ring-1", { slate: "border-slate-500 bg-slate-100 ring-slate-500", amber: "border-amber-500 bg-amber-50 text-amber-900 ring-amber-500", blue: "border-blue-600 bg-blue-50 text-blue-800 ring-blue-600", emerald: "border-emerald-600 bg-emerald-50 text-emerald-800 ring-emerald-600", rose: "border-rose-600 bg-rose-50 text-rose-800 ring-rose-600", violet: "border-violet-600 bg-violet-50 text-violet-800 ring-violet-600", navy: "" }[tone])
+                              : m.code === "appointment" ? "border-emerald-200 bg-emerald-50/40 text-emerald-900 hover:bg-emerald-50" : "border-border hover:border-border-strong hover:bg-slate-50",
+                          )}
+                        >
+                          {m.label}
+                          {m.shortcut_key ? <kbd className="absolute bottom-0.5 right-1 text-[9px] text-slate-400 max-lg:hidden">{m.shortcut_key.toUpperCase()}</kbd> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
             {errors.result ? <p className="mt-1 text-xs text-rose-600" role="alert">{errors.result}</p> : null}
 
             {master ? (
-              <div className="mt-3 space-y-3 border-t border-border pt-3">
+              <div className="mt-3 animate-rise space-y-3 border-t border-border pt-3">
                 {fields.appointment ? (
                   <div className="space-y-2 rounded-md bg-emerald-50/60 p-2.5">
                     <p className="text-xs font-semibold text-emerald-800">アポイント</p>
                     <Field label="日時（必須）" htmlFor="appt-at" error={errors.appointment}>
                       <Input id="appt-at" type="datetime-local" value={form.appt.at} onChange={(e) => update({ appt: { ...form.appt, at: e.target.value } })} aria-invalid={!!errors.appointment} />
+                      <PresetChips presets={presets.filter((x) => x.key !== "1h")} onPick={(v) => update({ appt: { ...form.appt, at: v } })} current={form.appt.at} />
                     </Field>
                     <div className="grid grid-cols-2 gap-2">
                       <Field label="形式" htmlFor="appt-method">
@@ -772,13 +862,7 @@ export function CallCenter(props: {
                 {fields.nextCallAt ? (
                   <Field label={`次回架電日時${fields.required.has("next_call_at") ? "（必須）" : "（任意・空欄なら自動設定）"}`} htmlFor="next-call" error={errors.nextCallAt}>
                     <Input id="next-call" type="datetime-local" value={form.nextCallAt} onChange={(e) => update({ nextCallAt: e.target.value })} aria-invalid={!!errors.nextCallAt} />
-                    <div className="flex gap-1">
-                      {(["1h", "tomorrow", "3d", "1w"] as const).map((k) => (
-                        <button key={k} type="button" onClick={() => update({ nextCallAt: presetJst(k) })} className="rounded border border-border px-1.5 py-0.5 text-[11px] text-slate-600 hover:bg-slate-50">
-                          {{ "1h": "1時間後", tomorrow: "明日", "3d": "3日後", "1w": "1週間後" }[k]}
-                        </button>
-                      ))}
-                    </div>
+                    <PresetChips presets={presets} onPick={(v) => update({ nextCallAt: v })} current={form.nextCallAt} />
                   </Field>
                 ) : null}
 
@@ -809,6 +893,20 @@ export function CallCenter(props: {
                 {fields.memo || fields.hearing || fields.appointment ? (
                   <Field label={`メモ${fields.required.has("memo") ? "（必須）" : ""}`} htmlFor="memo" error={errors.memo}>
                     <Textarea id="memo" rows={3} value={form.memo} onChange={(e) => update({ memo: e.target.value })} aria-invalid={!!errors.memo} placeholder={master.code === "complaint" ? "クレーム内容を記録してください" : "引き継ぎ事項など"} />
+                    {props.memoTemplates?.length && master.code !== "complaint" ? (
+                      <div className="flex flex-wrap gap-1" aria-label="よく使うメモ">
+                        {props.memoTemplates.map((t) => {
+                          const used = form.memo.split(/[／\n]/).map((x) => x.trim()).includes(t);
+                          return (
+                            <button key={t} type="button" aria-pressed={used}
+                              onClick={() => update({ memo: used ? form.memo.split("／").map((x) => x.trim()).filter((x) => x && x !== t).join("／") : form.memo.trim() ? `${form.memo.trim()}／${t}` : t })}
+                              className={cn("rounded-full border px-2 py-0.5 text-[11px] transition-colors max-lg:py-1", used ? "border-accent-blue bg-blue-50 text-accent-blue" : "border-border text-slate-600 hover:bg-slate-50")}>
+                              {t}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
                   </Field>
                 ) : null}
 
@@ -816,43 +914,67 @@ export function CallCenter(props: {
                   <CheckCircle2 className="mr-1 inline size-3 text-slate-400" />
                   保存すると：{
                     { recall: "再架電キューに登録", appointment: "アポイント登録・CAへ引き継ぎ", suppress: "架電禁止リストに即時登録", close: "対応終了", invalid_phone: "電話番号を無効化して終了", consent_review: "架電不可に戻し許諾確認タスク作成", keep: "次回日時で再架電に登録" }[master.auto_action?.type ?? "keep"] ?? "記録のみ"
-                  }
+                  }・実績とダッシュボードに即時反映
                 </p>
               </div>
             ) : (
               <p className="mt-3 text-xs text-slate-400">結果を選ぶと、必要な入力欄だけが表示されます。</p>
             )}
           </div>
-          <div className="border-t border-border p-3">
-            <Button className="w-full" size="lg" onClick={save} disabled={!contact || !form.resultCode || saving || (inCall && call?.status !== "in_progress")} data-testid="save-next">
+          <div className="border-t border-border bg-white p-3 max-lg:sticky max-lg:bottom-0 max-lg:rounded-b-xl">
+            <Button className="w-full" size="lg" onClick={() => save()} disabled={!contact || !form.resultCode || saving || (inCall && call?.status !== "in_progress")} data-testid="save-next">
               {saving ? <Loader2 className="animate-spin" /> : null}
-              保存して次の顧客へ <ArrowRight /> <kbd className="ml-1 rounded bg-white/20 px-1 text-[10px]">Ctrl+Enter</kbd>
+              保存して次の顧客へ <ArrowRight /> <kbd className="ml-1 hidden rounded bg-white/20 px-1 text-[10px] sm:inline">Enter</kbd>
             </Button>
             <p className="mt-1 text-center text-[11px] text-slate-400">次の顧客を表示しても自動では発信しません</p>
           </div>
         </section>
+        <div className="order-4 h-3 shrink-0 lg:hidden" aria-hidden />
       </div>
     </div>
   );
 }
 
-/** 手持ち電話での発信：番号を大きく表示し（スマホではタップで発信）、つながった／不在／話し中を記録する */
-function ManualDialPanel({ number, status, onMark }: { number: string; status: string; onMark: (s: "in_progress" | "no_answer" | "busy") => void }) {
+/** 日時の候補（ワンタップで入力） */
+function PresetChips({ presets, onPick, current }: { presets: { key: string; label: string; value: string }[]; onPick: (v: string) => void; current: string }) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      {presets.map((p) => (
+        <button key={p.key} type="button" onClick={() => onPick(p.value)} aria-pressed={current === p.value}
+          className={cn("rounded-md border px-1.5 py-0.5 text-[11px] transition-colors max-lg:py-1", current === p.value ? "border-accent-blue bg-blue-50 text-accent-blue" : "border-border text-slate-600 hover:bg-slate-50")}>
+          {p.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * 手持ち電話での発信：番号を大きく表示し（スマホではタップで発信）、つながった／不在／話し中を記録する。
+ * 不在・話し中はその場で保存して次の顧客へ進む（1 タップ。再架電は結果マスタの規則で自動設定）。
+ */
+function ManualDialPanel({ number, status, saving, onAnswered, onQuick }: {
+  number: string; status: string; saving: boolean; onAnswered: () => void; onQuick: (code: "no_answer" | "busy") => void;
+}) {
   const tel = number.replace(/[^\d+]/g, "");
   return (
-    <div className="mt-3 rounded-md border border-accent-blue/30 bg-blue-50/60 p-3" data-testid="manual-panel">
-      <p className="text-xs text-slate-600">{status === "ringing" ? "お手元の電話でこの番号にかけてください" : "通話中です。終わったら「終話」を押してください"}</p>
+    <div className="mt-3 rounded-lg border border-accent-blue/30 bg-blue-50/60 p-3" data-testid="manual-panel">
+      <p className="text-xs text-slate-600">{status === "ringing" ? "お手元の電話でこの番号にかけてください（スマホは番号をタップ）" : "通話中です。終わったら結果を選んで保存してください"}</p>
       <div className="mt-1 flex flex-wrap items-center gap-3">
-        <a href={`tel:${tel}`} className="tabular text-2xl font-semibold tracking-wide text-accent-blue underline-offset-4 hover:underline" data-testid="manual-number">{number}</a>
+        <a href={`tel:${tel}`} className="tabular text-2xl font-semibold tracking-wide text-accent-blue underline-offset-4 hover:underline max-sm:text-[26px]" data-testid="manual-number">{number}</a>
         <Button size="sm" variant="outline" onClick={() => navigator.clipboard?.writeText(tel).then(() => toast.success("番号をコピーしました"), () => toast.error("コピーできませんでした"))}>
           <Copy /> コピー
         </Button>
       </div>
       {status === "ringing" ? (
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Button variant="success" onClick={() => onMark("in_progress")} data-testid="manual-answered"><PhoneCall /> つながった</Button>
-          <Button variant="outline" onClick={() => onMark("no_answer")} data-testid="manual-no-answer"><PhoneMissed /> 不在</Button>
-          <Button variant="outline" onClick={() => onMark("busy")} data-testid="manual-busy"><PhoneOff /> 話し中</Button>
+        <div className="mt-2 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+          <Button variant="success" onClick={onAnswered} data-testid="manual-answered" className="max-sm:h-11"><PhoneCall /> つながった</Button>
+          <Button variant="outline" onClick={() => onQuick("no_answer")} disabled={saving} data-testid="manual-no-answer" className="max-sm:h-11" title="不在として保存し、次の顧客へ進みます">
+            <PhoneMissed /> 不在<span className="hidden sm:inline">で次へ</span>
+          </Button>
+          <Button variant="outline" onClick={() => onQuick("busy")} disabled={saving} data-testid="manual-busy" className="max-sm:h-11" title="話し中として保存し、次の顧客へ進みます">
+            <PhoneOff /> 話し中<span className="hidden sm:inline">で次へ</span>
+          </Button>
         </div>
       ) : null}
     </div>

@@ -29,7 +29,7 @@ export default async function CallListsPage() {
         actions={<Link href="/call-lists/new" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-white hover:bg-primary/90"><Plus className="size-4" /> リストを作成</Link>}
       />
       <PageBody>
-        <div className="rounded-lg border border-border bg-white">
+        <div className="rounded-xl border border-border bg-white shadow-card">
           {!lists?.length ? (
             <EmptyState title="架電リストはまだありません" description="「リストを作成」から条件を指定して作成してください" />
           ) : (

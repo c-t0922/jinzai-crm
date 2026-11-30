@@ -14,7 +14,7 @@ export function DialogContent({ className, title, description, children }: { cla
       <D.Overlay className="fixed inset-0 z-40 bg-slate-900/30" />
       <D.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 w-[calc(100vw-32px)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-white p-5 shadow-lg focus:outline-none",
+          "fixed left-1/2 top-1/2 z-50 w-[calc(100vw-32px)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-white shadow-card p-5 shadow-lg focus:outline-none",
           className,
         )}
       >

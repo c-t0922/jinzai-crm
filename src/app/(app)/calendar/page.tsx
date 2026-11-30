@@ -54,7 +54,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       <PageBody>
         <div className="grid grid-cols-1 gap-2 md:grid-cols-7">
           {days.map((d, i) => (
-            <div key={d} className={cn("min-h-40 rounded-lg border border-border bg-white", d === today && "ring-2 ring-accent-blue/40")}>
+            <div key={d} className={cn("min-h-40 rounded-xl border border-border bg-white shadow-card", d === today && "ring-2 ring-accent-blue/40")}>
               <div className={cn("flex items-baseline justify-between border-b border-border px-2 py-1.5 text-xs", i >= 5 ? "text-rose-600" : "text-slate-600")}>
                 <span className="font-medium">{Number(d.slice(8))}日（{DOW[i]}）</span>
                 <span className="tabular text-slate-400">{byDay.get(d)?.length ?? 0}件</span>

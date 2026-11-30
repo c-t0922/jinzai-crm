@@ -53,7 +53,7 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
             {sp.mine ? "すべて表示" : "自分の担当のみ"}
           </Link>
         </div>
-        <div className="rounded-lg border border-border bg-white">
+        <div className="rounded-xl border border-border bg-white shadow-card">
           {error ? <EmptyState title="読み込みに失敗しました" /> : !data?.length ? <EmptyState title="該当するアポイントはありません" /> : (
             <Table>
               <THead><tr><TH>日時</TH><TH>顧客</TH><TH>形式</TH><TH>面談担当</TH><TH>獲得者</TH><TH>状態</TH><TH>引き継ぎ</TH></tr></THead>

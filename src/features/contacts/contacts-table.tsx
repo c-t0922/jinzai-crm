@@ -68,7 +68,7 @@ export function ContactsTable(props: {
   };
 
   return (
-    <div className="rounded-lg border border-border bg-white">
+    <div className="rounded-xl border border-border bg-white shadow-card">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
         {canBulk && selected.size > 0 ? (
           <>
@@ -80,14 +80,14 @@ export function ContactsTable(props: {
         ) : (
           <span className="text-xs text-slate-500">行をクリックすると顧客詳細を表示します</span>
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1 text-xs text-slate-500">
             <ArrowDownUp className="size-3.5" />
             <select className="rounded border border-border bg-white px-1.5 py-1 text-xs" value={props.sort} onChange={(e) => router.push(props.sortHrefs[e.target.value])} aria-label="並び順">
               {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
-          <div className="relative">
+          <div className="relative max-md:hidden">
             <Button size="sm" variant="outline" onClick={() => setShowCols((v) => !v)} aria-expanded={showCols}><Columns3 /> 表示項目</Button>
             {showCols ? (
               <div className="absolute right-0 z-20 mt-1 w-44 rounded-md border border-border bg-white p-2 shadow-md">
@@ -106,7 +106,29 @@ export function ContactsTable(props: {
       {rows.length === 0 ? (
         <EmptyState title="該当する顧客はいません" description="検索条件を変更してください" />
       ) : (
-        <Table>
+        <>
+        {/* スマートフォン：横スクロールの表ではなく、1 件 1 枚のリスト */}
+        <ul className="divide-y divide-border rounded-xl border border-border bg-white md:hidden" aria-label="顧客一覧">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <Link href={`/contacts/${r.id}`} className="flex flex-col gap-1 px-4 py-3 active:bg-slate-50">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="truncate text-[15px] font-medium">{r.name}</span>
+                  <QueueBadge state={r.queue_state} />
+                </span>
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                  <span className="tabular">{showFullPhone ? displayPhone(r.phone) : maskPhone(r.phone)}</span>
+                  <span>{r.area_pref ?? "—"}</span>
+                  <span className="tabular">架電 {r.call_count}回</span>
+                  {r.last_call_result ? <ResultBadge code={r.last_call_result} /> : null}
+                  {r.is_suppressed ? <Badge tone="rose">架電禁止</Badge> : r.consent_status !== "granted" ? <ConsentBadge status={r.consent_status} /> : null}
+                </span>
+                {r.next_call_at ? <span className="tabular text-[11px] text-amber-700">次回 {fmtDateTime(r.next_call_at)}</span> : null}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <Table className="hidden md:table">
           <THead>
             <tr>
               {canBulk ? (
@@ -155,6 +177,7 @@ export function ContactsTable(props: {
             ))}
           </TBody>
         </Table>
+        </>
       )}
 
       <Dialog open={dialog === "assign"} onOpenChange={(o) => !o && setDialog(null)}>

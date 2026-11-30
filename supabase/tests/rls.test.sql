@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(58);
+select plan(64);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -165,6 +165,19 @@ select ok((consent_status_counts() ? 'granted'), '管理者は利用許諾の状
 select pg_temp.logout();
 select pg_temp.login('caller01@example.test');
 select throws_ok($$select consent_status_counts()$$, '42501', null, '架電担当は状況別件数を取得できない');
+
+-- ---------- ホーム画面の集計（2026-11-30 UI/UX 改善） ----------
+select pg_temp.logout();
+select pg_temp.login('caller01@example.test');
+select is(home_summary()->>'scope', 'user', '架電担当のホーム集計は自分だけ');
+select is(jsonb_array_length(home_summary()->'members'), 1, '架電担当には他の担当者の実績を返さない');
+select is(home_summary('{"userId":"00000000-0000-0000-0000-000000000000"}'::jsonb)->>'scope', 'user', '架電担当は他人の ID を指定しても自分の範囲のまま');
+select pg_temp.logout();
+select pg_temp.login('exec@example.test');
+select is(home_summary()->>'scope', 'all', '経営陣は全体の集計を見られる');
+select ok(not exists(select 1 from jsonb_array_elements(home_summary()->'apptsTodayList') x where x->>'name' is not null), '経営陣には顧客名を返さない');
+select pg_temp.logout();
+select throws_ok($$select home_summary()$$, null, null, '未ログインではホーム集計を取得できない');
 
 select * from finish();
 rollback;

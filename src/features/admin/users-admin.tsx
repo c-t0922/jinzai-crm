@@ -27,7 +27,7 @@ export function UsersAdmin({ users, teams, meId }: { users: AdminUser[]; teams: 
         <Input className="w-64" placeholder="氏名・メールで絞り込み" aria-label="絞り込み" value={q} onChange={(e) => setQ(e.target.value)} />
         <Button onClick={() => setCreating(true)}><UserPlus /> ユーザーを招待</Button>
       </div>
-      <div className="overflow-x-auto rounded-lg border border-border bg-white">
+      <div className="overflow-x-auto rounded-xl border border-border bg-white shadow-card">
         <Table>
           <THead><TR><TH>氏名</TH><TH>メール</TH><TH>ロール</TH><TH>チーム</TH><TH>状態</TH><TH>最終ログイン</TH><TH className="w-12"><span className="sr-only">操作</span></TH></TR></THead>
           <TBody>

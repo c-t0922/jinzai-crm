@@ -42,7 +42,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
           </div>
         } />
       <PageBody>
-        <div className="overflow-x-auto rounded-lg border border-border bg-white">
+        <div className="overflow-x-auto rounded-xl border border-border bg-white shadow-card">
           <Table>
             <THead><TR><TH>対象</TH>{METRICS.map(([, l]) => <TH key={l} className="text-right">{l}</TH>)}</TR></THead>
             <TBody>
