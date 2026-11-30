@@ -1,0 +1,63 @@
+import { expect, test } from "@playwright/test";
+import { login, sql } from "./helpers";
+
+// DM（メール）→ 本人がボタンで「電話希望」→ 電話希望の人で架電リスト（P2-DM-01）。開発環境は MAIL_MODE=mock（実際には送らない）
+test.describe("DM 配信", () => {
+  test("メールを送り、電話希望の人だけを架電リストに入れられる", async ({ page, browser }) => {
+    await login(page, "admin@example.test", "/dm");
+    await page.fill("#dm-name", "テスト株式会社 人材紹介");
+    await page.fill("#dm-email", "dm@example.test");
+    await page.fill("#dm-addr", "東京都千代田区丸の内1-1-1");
+    await page.fill("#dm-contact", "03-0000-0000");
+    await page.getByRole("button", { name: "保存" }).click();
+    await expect(page.getByText("設定済み")).toBeVisible();
+
+    await page.goto("/dm/new");
+    await page.getByRole("button", { name: "東京都" }).click();
+    await expect(page.getByTestId("dm-eligible")).not.toHaveText("—");
+    await page.fill("#dm-cname", "E2E 東京");
+    await page.fill("#dm-max", "3");
+    await page.getByRole("button", { name: /3 人で配信を作成/ }).click();
+    await page.waitForURL(/\/dm\/[0-9a-f-]{36}$/);
+    const campaignId = page.url().split("/").pop()!;
+
+    await page.getByTestId("dm-send").click();
+    await expect(page.getByText(/3通送信/)).toBeVisible();
+    const [rcp] = await sql<{ token: string; contact_id: string }>(
+      "select token, contact_id from dm_recipients where campaign_id = $1 and status = 'sent' order by id limit 1", [campaignId]);
+    expect(rcp).toBeTruthy();
+
+    // 本人（未ログイン）がメールのボタンを押す
+    const anon = await browser.newContext();
+    const p2 = await anon.newPage();
+    await p2.goto(`/r/${rcp.token}`);
+    await p2.getByLabel("土日").check();
+    await p2.getByTestId("reply-call").click();
+    await expect(p2.getByText("ありがとうございます")).toBeVisible();
+    await anon.close();
+
+    await page.reload();
+    await expect(page.getByTestId("dm-call-wanted")).toContainText("1");
+    await expect(page.getByText("電話希望").first()).toBeVisible();
+    await page.getByRole("link", { name: "電話希望の人で架電リストを作成" }).click();
+    await expect(page.locator("#name")).toHaveValue("DM 電話希望");
+    await expect(page.getByText("条件に一致").locator("xpath=following-sibling::dd[1]")).not.toHaveText("0");
+  });
+
+  test("開いただけでは記録されず、配信停止は確認後に記録される", async ({ page }) => {
+    const [r] = await sql<{ token: string; id: string }>("select token, id from dm_recipients where response is null and status = 'sent' limit 1");
+    test.skip(!r, "送信済みの DM がない");
+    await page.goto(`/r/${r.token}?a=stop`);
+    let [row] = await sql<{ response: string | null }>("select response from dm_recipients where id = $1", [r.id]);
+    expect(row.response).toBeNull();
+    await page.getByRole("button", { name: "配信を停止する" }).click();
+    await expect(page.getByText("配信を停止しました")).toBeVisible();
+    [row] = await sql<{ response: string | null }>("select response from dm_recipients where id = $1", [r.id]);
+    expect(row.response).toBe("opt_out");
+  });
+
+  test("無効なリンクは「見つかりません」", async ({ page }) => {
+    await page.goto("/r/AAAAAAAAAAAAAAAAAAAAAAAAAA");
+    await expect(page.getByText("ページが見つかりません")).toBeVisible();
+  });
+});

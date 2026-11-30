@@ -3,20 +3,11 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { authorize, AppError } from "@/server/auth/session";
+import { ruleSchema, type FilterNode } from "@/lib/filter-schema";
 
 type R<T> = { ok: true; data: T } | { ok: false; error: string };
 
-const ruleSchema: z.ZodType<unknown> = z.lazy(() =>
-  z.union([
-    z.object({ op: z.enum(["and", "or"]), rules: z.array(ruleSchema).max(30) }),
-    z.object({
-      field: z.enum(["first_inquiry_at", "area_pref", "gender", "age", "income_band", "employment", "debt_band", "primary_source", "call_count", "last_called_at", "last_call_result", "job_change_intent", "queue_state", "consent_status", "is_suppressed", "callable", "assigned_user", "tags"]),
-      operator: z.enum(["in", "not_in", "eq", "gte", "lte", "between", "older_than_days", "within_days", "is_null", "not_null", "contains_any"]),
-      value: z.unknown(),
-    }),
-  ]),
-);
-export type FilterNode = { op: "and" | "or"; rules: (FilterNode | { field: string; operator: string; value: unknown })[] };
+export type { FilterNode } from "@/lib/filter-schema";
 
 function fail(e: unknown): { ok: false; error: string } {
   if (e instanceof AppError) return { ok: false, error: e.message };

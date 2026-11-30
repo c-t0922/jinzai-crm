@@ -34,7 +34,8 @@ export type Permission =
   | "admin.teams"
   | "admin.audit"
   | "suppression.release"
-  | "consent.bulk";
+  | "consent.bulk"
+  | "dm.manage";
 
 const MATRIX: Record<Permission, Role[]> = {
   "dashboard.view": ["admin", "pm", "team_leader", "caller", "career_advisor", "executive"],
@@ -60,6 +61,7 @@ const MATRIX: Record<Permission, Role[]> = {
   "admin.audit": ["admin", "pm"],
   "suppression.release": ["admin"],
   "consent.bulk": ["admin"],
+  "dm.manage": ["admin", "pm"],
 };
 
 export function can(roles: readonly Role[], perm: Permission) {

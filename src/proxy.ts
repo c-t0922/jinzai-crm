@@ -17,7 +17,7 @@ export async function proxy(request: NextRequest) {
   // getClaims：期限切れならトークンを更新し、署名はローカルで検証する（Auth サーバーへの往復を省く）
   const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
-  const isPublic = path.startsWith("/login") || path.startsWith("/auth/") || path.startsWith("/api/webhooks");
+  const isPublic = path.startsWith("/login") || path.startsWith("/auth/") || path.startsWith("/api/webhooks") || path.startsWith("/r/");
   if (!data?.claims && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
