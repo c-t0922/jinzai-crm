@@ -9,11 +9,12 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { fmtNum } from "@/lib/format";
 import { RESULT_LABEL } from "@/components/status";
+import { DM_RESPONSE_LABEL } from "@/lib/dm-email";
 import { DEBT_BANDS, EMPLOYMENT_TYPES, INCOME_BANDS, PREFS } from "@/lib/import/normalize";
 import { createList, previewList, type FilterNode, type Preview } from "@/server/domain/call-lists/actions";
 
 type Rule = { field: string; operator: string; value: unknown };
-type Group = { op: "and" | "or"; rules: (Rule | Group)[] };
+export type Group = { op: "and" | "or"; rules: (Rule | Group)[] };
 const isGroup = (r: Rule | Group): r is Group => "rules" in r;
 
 /** 指示書 09 の絞り込み条件。住宅ローン審査・資産などの項目は存在しない。年収・借入額は社長判断で帯のみ（docs/13 E12・E13） */
@@ -31,6 +32,7 @@ const FIELDS: Record<string, { label: string; ops: { op: string; label: string }
   last_call_result: { label: "過去の架電結果", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: Object.entries(RESULT_LABEL).filter(([k]) => k !== "not_called") },
   job_change_intent: { label: "本人申告の転職意向", ops: [{ op: "in", label: "いずれか" }], input: "multi", options: [["consult_wanted", "転職相談希望"], ["yes", "意向あり"], ["future", "将来検討"], ["no", "意向なし"]] },
   queue_state: { label: "対応状況", ops: [{ op: "in", label: "いずれか" }], input: "multi", options: [["new", "未対応"], ["recall", "再架電"]] },
+  dm_response: { label: "DMの反応", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: Object.entries(DM_RESPONSE_LABEL) },
   consent_status: { label: "利用許諾状況", ops: [{ op: "in", label: "いずれか" }], input: "multi", options: [["granted", "許諾済"], ["unknown", "未確認"]] },
 };
 
@@ -82,7 +84,7 @@ function RuleRow({ rule, onChange, onRemove }: { rule: Rule; onChange: (r: Rule)
   );
 }
 
-function GroupEditor({ group, onChange, depth = 0, onRemove }: { group: Group; onChange: (g: Group) => void; depth?: number; onRemove?: () => void }) {
+export function GroupEditor({ group, onChange, depth = 0, onRemove }: { group: Group; onChange: (g: Group) => void; depth?: number; onRemove?: () => void }) {
   const setRule = (i: number, r: Rule | Group) => onChange({ ...group, rules: group.rules.map((x, j) => (j === i ? r : x)) });
   return (
     <div className={cn("space-y-2 rounded-lg p-2", depth > 0 ? "border border-dashed border-slate-300 bg-slate-50" : "")}>
@@ -117,7 +119,7 @@ function GroupEditor({ group, onChange, depth = 0, onRemove }: { group: Group; o
 }
 
 /** 空の値の条件は除外して送る */
-function clean(g: Group): FilterNode {
+export function clean(g: Group): FilterNode {
   return {
     op: g.op,
     rules: g.rules
@@ -133,13 +135,13 @@ function clean(g: Group): FilterNode {
   } as FilterNode;
 }
 
-export function ListBuilder({ teams }: { teams: { id: string; name: string }[] }) {
+export function ListBuilder({ teams, initialGroup, initialName }: { teams: { id: string; name: string }[]; initialGroup?: Group; initialName?: string }) {
   const router = useRouter();
-  const [group, setGroup] = useState<Group>({ op: "and", rules: [{ field: "consent_status", operator: "in", value: ["granted"] }, DEFAULT_RULE()] });
+  const [group, setGroup] = useState<Group>(initialGroup ?? { op: "and", rules: [{ field: "consent_status", operator: "in", value: ["granted"] }, DEFAULT_RULE()] });
   const [preview, setPreview] = useState<Preview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName ?? "");
   const [type, setType] = useState<"static" | "dynamic">("static");
   const [teamId, setTeamId] = useState("");
   const [priority, setPriority] = useState(100);

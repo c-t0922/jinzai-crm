@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(66);
+select plan(88);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -185,6 +185,47 @@ select is(contacts_search_count('{"filter":{"op":"and","rules":[]}}'::jsonb), (s
 select pg_temp.logout();
 select pg_temp.login('admin@example.test');
 select is(contacts_search_count('{"filter":{"op":"and","rules":[]}}'::jsonb), (select count(*) from contacts where deleted_at is null), '管理者は全件を数えられる');
+select pg_temp.logout();
+
+-- ---------- DM（メール）配信 → 反応者に架電（P2-DM-01） ----------
+select pg_temp.login('caller01@example.test');
+select throws_ok($$select dm_preview('{}'::jsonb)$$, '42501', null, '架電担当は DM の対象者を抽出できない');
+select throws_ok($$select dm_campaign_create('x', 'x', 'x', '{}'::jsonb, 5)$$, '42501', null, '架電担当は DM 配信を作成できない');
+select is((select count(*) from dm_recipients)::int, 0, '架電担当は DM の送信先を見られない');
+select pg_temp.logout();
+
+select pg_temp.login('admin@example.test');
+select ok((dm_preview('{}'::jsonb)->>'eligible')::int > 0, '管理者は DM の対象者数を確認できる');
+select is((dm_preview('{"op":"and","rules":[{"field":"consent_status","operator":"in","value":["unknown"]}]}'::jsonb)->>'eligible')::int, 0, '利用許諾が未確認の人は DM の対象にならない');
+create temp table dm_t as select dm_campaign_create('テスト配信', '{姓}様へ', '本文', '{}'::jsonb, 5) as cid;
+grant select on dm_t to authenticated, anon;
+select is((select target_count from dm_campaigns where id = (select cid from dm_t)), 5, 'DM 配信は上限件数まで対象者を確定する');
+select ok(not exists(select 1 from dm_recipients r join contacts c on c.id = r.contact_id where r.campaign_id = (select cid from dm_t)
+  and (c.consent_status <> 'granted' or c.is_suppressed or c.email_normalized is null)), 'DM の対象は許諾済・架電禁止なし・メールありだけ');
+select throws_ok($$select dm_claim_batch((select cid from dm_t), 3)$$, '22023', null, '送信者情報が未設定なら送信できない');
+select lives_ok($$select dm_settings_update('{"sender_name":"テスト社","sender_email":"dm@example.test","sender_address":"東京都千代田区1-1","sender_contact":"03-0000-0000","daily_limit":300,"resend_interval_days":30}'::jsonb)$$, '管理者は送信者情報を設定できる');
+select is(jsonb_array_length(dm_claim_batch((select cid from dm_t), 3)->'items'), 3, '送信対象を指定件数だけ取り出せる');
+select is(jsonb_array_length(dm_claim_batch((select cid from dm_t), 50)->'items'), 2, '一度取り出した送信先は二重に取り出さない');
+select is(dm_record_results((select jsonb_agg(jsonb_build_object('id', id, 'ok', true, 'provider', 'mock')) from dm_recipients where campaign_id = (select cid from dm_t))), 5, '送信結果を記録できる');
+select is(dm_record_results((select jsonb_agg(jsonb_build_object('id', id, 'ok', true, 'provider', 'mock')) from dm_recipients where campaign_id = (select cid from dm_t))), 0, '送信結果の二重記録は無視される');
+select is(dm_claim_batch((select cid from dm_t), 50)->>'reason', 'done', '送り終えた配信は完了になる');
+create temp table dm_tok as select token, contact_id from dm_recipients where campaign_id = (select cid from dm_t) order by id limit 2;
+grant select on dm_tok to authenticated, anon;
+select pg_temp.logout();
+
+set local role anon;
+select ok(dm_reply_view((select token from dm_tok order by token limit 1)) is not null and not (dm_reply_view((select token from dm_tok order by token limit 1)) ? 'name'), '本人の反応ページは個人情報を返さない');
+select ok(dm_reply_submit((select token from dm_tok order by token limit 1), 'call_wanted', 'weekend'), '本人はログインなしで「電話希望」を送れる');
+select ok(dm_reply_submit((select token from dm_tok order by token desc limit 1), 'opt_out'), '本人はログインなしで配信停止できる');
+select ok(not dm_reply_submit('AAAAAAAAAAAAAAAAAAAAAAAA', 'call_wanted'), '存在しないトークンでは記録されない');
+select throws_ok('select count(*) from dm_recipients', '42501', null, '匿名は DM の送信先を読めない');
+reset role;
+
+select pg_temp.login('admin@example.test');
+select is((cl_preview('{"op":"and","rules":[{"field":"dm_response","operator":"in","value":["call_wanted"]}]}'::jsonb)->>'matched')::int, 1, '架電リストの条件で DM の電話希望者を抽出できる');
+select ok(exists(select 1 from dm_optouts o join dm_tok t on t.contact_id = o.contact_id), '配信停止はメールアドレスで記録される');
+select ok(not exists(select 1 from dm_recipients r join dm_tok t on t.contact_id = r.contact_id
+  where r.campaign_id = dm_campaign_create('二回目', 'x', 'x', '{}'::jsonb, 10000)), '反応済み・配信停止・最近送った人には再送しない');
 select pg_temp.logout();
 
 select * from finish();

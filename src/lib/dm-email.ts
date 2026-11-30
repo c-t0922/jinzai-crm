@@ -1,0 +1,72 @@
+/** DM メールの本文組み立て（特定電子メール法の表示事項を必ず付ける）。純粋関数（単体テスト対象） */
+
+export type DmSender = { name: string; email: string; address: string; contact: string };
+
+export const PLACEHOLDER_LAST_NAME = "{姓}";
+
+export function senderReady(s: Partial<DmSender> | null | undefined): s is DmSender {
+  return !!(s?.name?.trim() && s.email?.trim() && s.address?.trim() && s.contact?.trim());
+}
+
+function escapeHtml(v: string) {
+  return v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+export function personalize(template: string, lastName: string | null | undefined) {
+  return template.split(PLACEHOLDER_LAST_NAME).join((lastName ?? "").trim() || "お客");
+}
+
+export function replyUrls(origin: string, token: string) {
+  const base = `${origin.replace(/\/$/, "")}/r/${encodeURIComponent(token)}`;
+  return { reply: base, stop: `${base}?a=stop`, oneClick: `${base}/unsubscribe` };
+}
+
+export function buildDmEmail(input: { subject: string; body: string; lastName: string | null; sender: DmSender; origin: string; token: string }) {
+  const { sender } = input;
+  const urls = replyUrls(input.origin, input.token);
+  const body = personalize(input.body, input.lastName).trim();
+  const subject = personalize(input.subject, input.lastName).replace(/[\r\n]+/g, " ").trim();
+  const footer = [
+    `送信者：${sender.name}`,
+    `住所：${sender.address}`,
+    `お問い合わせ：${sender.contact}`,
+    `本メールは、${sender.name}へお問い合わせいただいた方にお送りしています。`,
+  ];
+  const text = [
+    body,
+    "",
+    "――――――――――――――――",
+    "▼ お電話で詳しく話を聞きたい方はこちら（ボタンを押すだけで完了します）",
+    urls.reply,
+    "",
+    "▼ 今後このようなメールが不要な方はこちら（配信停止）",
+    urls.stop,
+    "――――――――――――――――",
+    ...footer,
+  ].join("\n");
+  const p = (s: string) => escapeHtml(s).replace(/\n/g, "<br>");
+  const html = `<!doctype html><html lang="ja"><body style="margin:0;padding:24px;background:#f8fafc;font-family:sans-serif;color:#0f172a">
+<div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:24px;font-size:15px;line-height:1.8">
+<p style="margin:0 0 20px">${p(body)}</p>
+<p style="margin:24px 0;text-align:center"><a href="${escapeHtml(urls.reply)}" style="display:inline-block;background:#1e3a8a;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:6px;font-weight:bold">電話で詳しく話を聞きたい</a></p>
+<p style="margin:0;font-size:12px;color:#64748b">ボタンを押した先で、ご希望の時間帯を選べます。</p>
+<hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0">
+<p style="margin:0;font-size:12px;color:#64748b">${footer.map(escapeHtml).join("<br>")}<br>今後このようなメールが不要な方は<a href="${escapeHtml(urls.stop)}" style="color:#475569">こちらから配信停止</a>できます。</p>
+</div></body></html>`;
+  return { subject, text, html, unsubscribeUrl: urls.oneClick };
+}
+
+export const PREFERRED_TIME_LABEL: Record<string, string> = {
+  weekday_day: "平日の日中（10〜17時）",
+  weekday_evening: "平日の夕方（17〜20時）",
+  weekend: "土日",
+  anytime: "いつでもよい",
+};
+
+export const DM_RESPONSE_LABEL: Record<string, string> = {
+  call_wanted: "電話希望",
+  not_interested: "今は不要",
+  opt_out: "配信停止",
+  no_response: "未反応（送信済み）",
+  none: "DM未送信",
+};

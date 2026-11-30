@@ -93,3 +93,4 @@ P4-01 LP Webhook／P4-02 新規反響自動割当・通知・初回架電時間�
 | P1-OPS-01 | 完了 | [14_operations.md](14_operations.md) |
 | P2-KTN-01 | 完了 | kintone REST API 取り込み（読み取り専用・GET のみ・500 件ずつ・途中再開）。[16_kintone_api_import.md](16_kintone_api_import.md) |
 | P1-UX-01〜05 | 完了 | 2026-11-30 UI/UX 全面改善（ホーム「今日の状況」、架電の1タップ不在、日時候補・定型メモ、スマホ下部メニュー、顧客検索、KPI 集計の高速化）。[17_ux_improvement.md](17_ux_improvement.md) |
+| P2-DM-01 | 完了 | 2026-11-30 DM（メール）配信→反応者に架電。配信作成・1日上限内の送信・本人の反応ページ（電話希望／今は不要／配信停止、ワンクリック配信停止）・架電リスト条件「DMの反応」。13 章 E17 |
