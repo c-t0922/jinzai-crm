@@ -1,6 +1,8 @@
 -- =====================================================================
--- 雇用形態を追加（2026-11-30、社長指示「雇用形態は大事なので入れてほしい」）
+-- 雇用形態・借入額を追加（2026-11-30、社長指示）
 --  * kintone LP問合せの「雇用形態」（本人申告）を区分に変換して保存し、条件ビルダーで絞り込めるようにする。
+--  * 「借入額」（自社 LP での本人申告）は社長判断でランク付け・リスト管理にのみ使う（docs/13 E13）。
+--    金額は持たず帯だけ保存する。信用情報機関（CIC/JICC）の情報・事前審査の結果は引き続き取り込まない。
 -- =====================================================================
 
 alter table contacts
@@ -8,6 +10,9 @@ alter table contacts
                                                              'executive', 'civil_servant', 'homemaker', 'student', 'unemployed', 'other'));
 comment on column contacts.employment_type is '雇用形態（問合せ時の本人申告）';
 create index contacts_employment_idx on contacts(employment_type);
+alter table contacts
+  add column debt_band text check (debt_band in ('none', 'u100', '100', '200', '300', '400', '500plus'));
+comment on column contacts.debt_band is '借入額の帯（万円、問合せ時の本人申告）。金額は保存しない。ランク付け・リスト管理用（docs/13 E13）';
 
 create or replace function compile_filter(f jsonb) returns text
 language plpgsql immutable as $$
@@ -32,6 +37,7 @@ begin
     when 'age' then '(extract(year from current_date)::int - c.birth_year)'
     when 'income_band' then 'coalesce(c.income_band, ''unknown'')'
     when 'employment' then 'coalesce(c.employment_type, ''unknown'')'
+    when 'debt_band' then 'coalesce(c.debt_band, ''unknown'')'
     when 'primary_source' then 'c.primary_source'
     when 'call_count' then 'c.call_count'
     when 'last_called_at' then 'c.last_called_at'
@@ -98,11 +104,12 @@ begin
     case when r."incomeBand" in ('u100', '100', '200', '300', '400', '500plus') then r."incomeBand" end as income_band,
     case when r.employment in ('full_time', 'contract', 'dispatch', 'part_time', 'self_employed', 'executive', 'civil_servant',
                                'homemaker', 'student', 'unemployed', 'other') then r.employment end as employment_type,
+    case when r."debtBand" in ('none', 'u100', '100', '200', '300', '400', '500plus') then r."debtBand" end as debt_band,
     null::uuid as contact_id,
     false as is_new
   from jsonb_to_recordset(p_rows) as r("recordId" text, "lastName" text, "firstName" text, "lastKana" text, "firstKana" text,
        phones jsonb, email text, pref text, city text, "inquiredAt" timestamptz, "sourceDetail" text, consent text,
-       gender text, "birthDate" date, "birthYear" int, "incomeBand" text, employment text)
+       gender text, "birthDate" date, "birthYear" int, "incomeBand" text, employment text, "debtBand" text)
   where coalesce(trim(r."recordId"), '') <> '' and coalesce(trim(r."lastName"), '') <> ''
   order by r."recordId";
 
@@ -114,9 +121,9 @@ begin
 
   -- 新規：利用許諾は未確認（架電不可）で登録
   insert into contacts(id, last_name, first_name, last_name_kana, first_name_kana, email, area_pref, area_city,
-                       first_inquiry_at, primary_source, source_detail, gender, birth_date, birth_year, income_band, employment_type)
+                       first_inquiry_at, primary_source, source_detail, gender, birth_date, birth_year, income_band, employment_type, debt_band)
   select contact_id, last_name, first_name, last_kana, first_kana, email, pref, city, inquired_at, 'kintone', source_detail,
-         gender, birth_date, coalesce(extract(year from birth_date)::int, birth_year), income_band, employment_type
+         gender, birth_date, coalesce(extract(year from birth_date)::int, birth_year), income_band, employment_type, debt_band
   from _imp where is_new;
   get diagnostics v_ins = row_count;
   insert into contact_sources(contact_id, source_system, source_app_id, source_record_id)
@@ -130,14 +137,15 @@ begin
     gender = coalesce(i.gender, c.gender), birth_date = coalesce(i.birth_date, c.birth_date),
     birth_year = coalesce(extract(year from i.birth_date)::int, i.birth_year, c.birth_year),
     income_band = coalesce(i.income_band, c.income_band),
-    employment_type = coalesce(i.employment_type, c.employment_type)
+    employment_type = coalesce(i.employment_type, c.employment_type),
+    debt_band = coalesce(i.debt_band, c.debt_band)
   from _imp i where c.id = i.contact_id and not i.is_new
     and (c.last_name, c.first_name, c.last_name_kana, c.first_name_kana, c.email, c.area_pref, c.area_city, c.source_detail,
-         c.gender, c.birth_date, c.birth_year, c.income_band, c.employment_type)
+         c.gender, c.birth_date, c.birth_year, c.income_band, c.employment_type, c.debt_band)
         is distinct from (i.last_name, i.first_name, coalesce(i.last_kana, c.last_name_kana), coalesce(i.first_kana, c.first_name_kana),
         coalesce(i.email, c.email), coalesce(i.pref, c.area_pref), coalesce(i.city, c.area_city), coalesce(i.source_detail, c.source_detail),
         coalesce(i.gender, c.gender), coalesce(i.birth_date, c.birth_date),
-        coalesce(extract(year from i.birth_date)::int, i.birth_year, c.birth_year), coalesce(i.income_band, c.income_band), coalesce(i.employment_type, c.employment_type));
+        coalesce(extract(year from i.birth_date)::int, i.birth_year, c.birth_year), coalesce(i.income_band, c.income_band), coalesce(i.employment_type, c.employment_type), coalesce(i.debt_band, c.debt_band));
   get diagnostics v_upd = row_count;
 
   -- 電話番号（未登録のものだけ追加。E.164 の形式を DB でも検証）

@@ -60,6 +60,7 @@ const rowSchema = z.object({
   birthDate: z.iso.date().nullable(),
   birthYear: z.number().int().min(1900).max(2100).nullable(),
   incomeBand: z.enum(["u100", "100", "200", "300", "400", "500plus"]).nullable().default(null),
+  debtBand: z.enum(["none", "u100", "100", "200", "300", "400", "500plus"]).nullable().default(null),
   employment: z.enum(["full_time", "contract", "dispatch", "part_time", "self_employed", "executive", "civil_servant", "homemaker", "student", "unemployed", "other"]).nullable().default(null),
 });
 const errSchema = z.object({ recordId: str(64), code: z.string().max(40), message: str(100) });
