@@ -11,7 +11,7 @@ const PREFS = ["東京都", "神奈川県", "埼玉県", "千葉県", "大阪府
 
 export function ContactsFilters({ params, saved }: { params: Record<string, string | undefined>; saved: { id: string; name: string; params: Record<string, string> }[] }) {
   const router = useRouter();
-  const [v, setV] = useState<Record<string, string>>(Object.fromEntries(Object.entries(params).filter(([k, x]) => x && k !== "cursor")) as Record<string, string>);
+  const [v, setV] = useState<Record<string, string>>(Object.fromEntries(Object.entries(params).filter(([k, x]) => x && !["cursor", "page", "prev"].includes(k))) as Record<string, string>);
   const set = (k: string, x: string) => setV((o) => ({ ...o, [k]: x }));
   const apply = (next = v) => {
     const p = new URLSearchParams(Object.entries(next).filter(([, x]) => x));
