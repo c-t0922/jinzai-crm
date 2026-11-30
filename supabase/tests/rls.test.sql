@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(115);
+select plan(117);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -272,6 +272,9 @@ select ok(jsonb_array_length(cl_segment_counts('大阪府')) > 0, 'PM は区分�
 select is(jsonb_typeof(cl_segment_lists('大阪府')), 'array', 'PM は区分リストの一覧を見られる');
 select is(jsonb_typeof(cl_members(gen_random_uuid())->'rows'), 'array', 'PM はリストのお客様一覧を見られる');
 reset role;
+
+select ok(contact_name_bad('、、') and contact_name_bad('A') and contact_name_bad('....'), '記号だけ・1文字だけの名前は名前不備');
+select ok(not contact_name_bad('山田 太郎') and not contact_name_bad('Ahmet Rezdar') and not contact_name_bad('ﾔﾏﾀﾞ'), '通常の名前（漢字・ローマ字・半角カナ）は名前不備ではない');
 
 select * from finish();
 rollback;
