@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(56);
+select plan(58);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -161,6 +161,10 @@ select pg_temp.logout();
 select pg_temp.login('admin@example.test');
 select is(consent_bulk_grant('{"op":"and","rules":[{"field":"primary_source","operator":"eq","value":"kintone"}]}'::jsonb, '分割登録のテスト', 'v1', null, 3), 3, '利用許諾の一括登録は指定件数ずつ分けて実行できる');
 select ok(consent_bulk_grant('{"op":"and","rules":[{"field":"primary_source","operator":"eq","value":"kintone"}]}'::jsonb, '分割登録のテスト', 'v1', null, 100000) <= 20000, '1 回あたりの件数は 20,000 件までに制限する');
+select ok((consent_status_counts() ? 'granted'), '管理者は利用許諾の状況別件数を取得できる');
+select pg_temp.logout();
+select pg_temp.login('caller01@example.test');
+select throws_ok($$select consent_status_counts()$$, '42501', null, '架電担当は状況別件数を取得できない');
 
 select * from finish();
 rollback;
