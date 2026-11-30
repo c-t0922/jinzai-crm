@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { fmtNum } from "@/lib/format";
 import { AGE_GROUPS, EMP_GROUPS, segmentName, type AgeKey, type EmpKey } from "@/lib/call-list-segments";
+import { IncomeChips } from "@/features/call-lists/income-chips";
 import { createSegmentList, getSegmentCounts, type PrefCount, type SegmentCount, type SegmentList } from "@/server/domain/call-lists/actions";
 
 type CellKey = `${EmpKey}${AgeKey}`;
@@ -21,7 +22,7 @@ type Detail = { cells: SegmentCount[]; lists: SegmentList[] };
  * 都道府県を選ぶ → 雇用形態 × 年齢 の表。リストがあるマスは押すとそのリストが開き、
  * まだ無いマスは選んで「リストにする」で作成する。
  */
-export function SegmentBoard({ prefs, initialPref, initial }: { prefs: PrefCount[]; initialPref: string | null; initial: Detail | null }) {
+export function SegmentBoard({ prefs, initialPref, initialIncome, initial }: { prefs: PrefCount[]; initialPref: string | null; initialIncome: string[] | null; initial: Detail | null }) {
   const router = useRouter();
   const [pref, setPref] = useState<string | null>(initialPref);
   const [detail, setDetail] = useState<Detail | null>(initial);
@@ -29,21 +30,24 @@ export function SegmentBoard({ prefs, initialPref, initial }: { prefs: PrefCount
   const [selected, setSelected] = useState<Set<CellKey>>(new Set());
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [q, setQ] = useState("");
+  const [income, setIncome] = useState<string[] | null>(initialIncome);
 
-  const load = useCallback(async (p: string) => {
-    const r = await getSegmentCounts(p);
+  const load = useCallback(async (p: string, inc: string[] | null) => {
+    const r = await getSegmentCounts(p, inc);
     if (!r.ok) return void setError(r.error);
     setError(null);
     setDetail(r.data);
   }, []);
-  const choose = (p: string) => {
+  const incQs = (inc: string[] | null) => (inc ? `income=${inc.join(",")}` : "");
+  const choose = (p: string, inc: string[] | null = income) => {
     setPref(p);
+    setIncome(inc);
     setSelected(new Set());
     setDetail(null);
     setError(null);
-    // 戻る・再読み込みで同じ都道府県が開くよう URL に残す
-    window.history.replaceState(null, "", `/call-lists?pref=${encodeURIComponent(p)}`);
-    void load(p);
+    // 戻る・再読み込みで同じ都道府県・年収が開くよう URL に残す
+    window.history.replaceState(null, "", `/call-lists?${[`pref=${encodeURIComponent(p)}`, incQs(inc)].filter(Boolean).join("&")}`);
+    void load(p, inc);
   };
 
   const count = useMemo(() => new Map((detail?.cells ?? []).map((c) => [key(c.emp, c.age), c.n])), [detail]);
@@ -85,7 +89,7 @@ export function SegmentBoard({ prefs, initialPref, initial }: { prefs: PrefCount
     setProgress(null);
     if (made) toast.success(`${made} 件のリストを作成しました`);
     setSelected(new Set());
-    await load(pref);
+    await load(pref, income);
     router.refresh();
   }
 
@@ -135,6 +139,10 @@ export function SegmentBoard({ prefs, initialPref, initial }: { prefs: PrefCount
             <span className="flex items-center gap-1"><span className="size-3 rounded-sm border border-dashed border-slate-300 bg-white" />未作成（押して選ぶ）</span>
           </span>
         </CardHeader>
+        <div className="border-b border-border px-4 py-2.5">
+          <IncomeChips value={income} onToggle={(next) => pref && choose(pref, next)} />
+          {income ? <p className="mt-1 text-[11px] text-slate-500">青いマスの人数は、選んだ年収の人だけを数えています。マスを押すと、リストもこの年収で絞り込んで開きます。</p> : null}
+        </div>
         <CardContent>
           {error ? (
             <div role="alert" className="flex items-center gap-3 text-sm text-rose-600">{error}<Button size="sm" variant="outline" onClick={() => pref && choose(pref)}>再読み込み</Button></div>
@@ -168,7 +176,7 @@ export function SegmentBoard({ prefs, initialPref, initial }: { prefs: PrefCount
                           if (l) {
                             return (
                               <td key={a.key}>
-                                <Link href={`/call-lists/${l.id}`} aria-label={`${label}（${l.members}人）を開く`}
+                                <Link href={`/call-lists/${l.id}${income ? `?${incQs(income)}` : ""}`} aria-label={`${label}（${l.members}人）を開く`}
                                   className="group flex h-16 flex-col justify-center rounded-md border border-blue-200 bg-blue-50 px-2 text-blue-900 hover:border-accent-blue hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-accent-blue">
                                   <span className="flex items-center justify-between"><span className="tabular text-base font-semibold">{fmtNum(l.members)}</span><ChevronRight className="size-3.5 text-blue-400 group-hover:text-accent-blue" /></span>
                                   <span className={cn("tabular text-[11px]", l.assigned ? "text-emerald-700" : "text-slate-500")}>{l.assigned ? `割当 ${fmtNum(l.assigned)}` : "未割当"}{l.status === "paused" ? "・停止中" : ""}</span>

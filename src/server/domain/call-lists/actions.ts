@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { authorize, AppError } from "@/server/auth/session";
 import { ruleSchema, type FilterNode } from "@/lib/filter-schema";
-import { segmentFilter, segmentName, type AgeKey, type EmpKey } from "@/lib/call-list-segments";
+import { parseIncome, segmentFilter, segmentName, type AgeKey, type EmpKey } from "@/lib/call-list-segments";
 
 type R<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -124,14 +124,14 @@ export async function getPrefCounts(): Promise<R<PrefCount[]>> {
 }
 
 /** 都道府県の 雇用形態 × 年齢 の人数（未割当の架電可能者）と、作成済みの区分リスト */
-export async function getSegmentCounts(pref: string): Promise<R<{ cells: SegmentCount[]; lists: SegmentList[] }>> {
+export async function getSegmentCounts(pref: string, income: string[] | null = null): Promise<R<{ cells: SegmentCount[]; lists: SegmentList[] }>> {
   try {
     await authorize("calllists.manage");
     const p = prefSchema.parse(pref);
     const supabase = await createSupabaseServer();
     const [counts, lists] = await Promise.all([
       supabase.rpc("cl_segment_counts", { p_pref: p }),
-      supabase.rpc("cl_segment_lists", { p_pref: p }),
+      supabase.rpc("cl_segment_lists", { p_pref: p, p_income: parseIncome(income) }),
     ]);
     if (counts.error) throw new Error(counts.error.message);
     if (lists.error) throw new Error(lists.error.message);

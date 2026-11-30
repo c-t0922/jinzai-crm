@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { fmtDateTime, fmtNum, fmtPct, ratio } from "@/lib/format";
 import { ListAssign } from "@/features/call-lists/list-assign";
 import { ListMembers } from "@/features/call-lists/list-members";
+import { parseIncome } from "@/lib/call-list-segments";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { EMPLOYMENT_TYPES } from "@/lib/import/normalize";
@@ -30,7 +31,7 @@ function describe(n: Node): string {
   return `${FIELD_LABEL[n.field ?? ""] ?? n.field}：${v}${suffix}`;
 }
 
-export default async function ListDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ after?: string; page?: string }> }) {
+export default async function ListDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ after?: string; page?: string; income?: string }> }) {
   await requireUser("calllists.manage");
   const { id } = await params;
   const sp = await searchParams;
@@ -57,13 +58,13 @@ export default async function ListDetail({ params, searchParams }: { params: Pro
     <>
       <div className="px-4 pt-4 md:px-6">
         {/* 区分リスト（「東京都｜正社員｜30代」）なら、その都道府県の表へ戻る */}
-        <Link href={list.name.split("｜").length === 3 ? `/call-lists?pref=${encodeURIComponent(list.name.split("｜")[0] === "都道府県不明" ? "不明" : list.name.split("｜")[0])}` : "/call-lists"}
+        <Link href={list.name.split("｜").length === 3 ? `/call-lists?pref=${encodeURIComponent(list.name.split("｜")[0] === "都道府県不明" ? "不明" : list.name.split("｜")[0])}${sp.income ? `&income=${encodeURIComponent(sp.income)}` : ""}` : "/call-lists"}
           className="inline-flex items-center gap-0.5 text-xs text-slate-500 hover:text-accent-blue">
           <ChevronLeft className="size-3.5" /> {list.name.split("｜").length === 3 ? `${list.name.split("｜")[0]} の表に戻る` : "架電リスト管理に戻る"}
         </Link>
       </div>
       <PageHeader title={list.name} description={describe(list.filter_definition) || "条件なし"} />
-      <PageBody className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_380px]">
+      <PageBody className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {[
@@ -75,7 +76,7 @@ export default async function ListDetail({ params, searchParams }: { params: Pro
               <Card key={k}><CardContent><p className="text-xs text-slate-500">{k}</p><p className="tabular mt-1 text-2xl font-semibold">{v}</p></CardContent></Card>
             ))}
           </div>
-          <ListMembers listId={list.id} total={list.member_count} after={sp.after} page={Math.max(1, Number(sp.page) || 1)} />
+          <ListMembers listId={list.id} total={list.member_count} after={sp.after} page={Math.max(1, Number(sp.page) || 1)} income={parseIncome(sp.income)} />
           <Card>
             <CardHeader><CardTitle>担当者別の割当状況</CardTitle></CardHeader>
             <CardContent>

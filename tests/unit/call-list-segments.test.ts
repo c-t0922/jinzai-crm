@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AGE_GROUPS, EMP_GROUPS, segmentFilter, segmentName } from "@/lib/call-list-segments";
+import { AGE_GROUPS, EMP_GROUPS, parseIncome, segmentFilter, segmentName, toggleIncome } from "@/lib/call-list-segments";
 import { EMPLOYMENT_TYPES } from "@/lib/import/normalize";
 import { ruleSchema } from "@/lib/filter-schema";
 
@@ -33,5 +33,19 @@ describe("架電リストの区分", () => {
       { field: "age", operator: "is_null", value: null },
     ]);
     expect(segmentFilter("北海道", "F", "2").rules[2]).toEqual({ field: "age", operator: "lte", value: "29" });
+  });
+});
+
+describe("年収ボタン", () => {
+  it("URL の値を帯の配列にする", () => {
+    expect(parseIncome(undefined)).toBeNull();
+    expect(parseIncome("300,400,bad")).toEqual(["300", "400"]);
+    expect(parseIncome("unknown")).toEqual(["unknown"]);
+  });
+  it("押すたびに追加・解除し、全部外れたらすべて", () => {
+    expect(toggleIncome(null, "400")).toEqual(["400"]);
+    expect(toggleIncome(["400"], "300")).toEqual(["300", "400"]);
+    expect(toggleIncome(["400"], "400")).toBeNull();
+    expect(toggleIncome(["400"], null)).toBeNull();
   });
 });
