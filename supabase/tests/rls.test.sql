@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(44);
+select plan(46);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -105,6 +105,10 @@ select lives_ok($$select import_contacts((select id from jk), '[
   {"recordId":"K9","lastName":"API","firstName":"新規","phones":[]}
 ]'::jsonb)$$, 'kintone API のジョブで取り込める');
 select is((select count(*)::int from contact_sources where source_app_id = 'app-test'), 4, 'CSV で取り込み済みのレコードは API でも二重登録しない');
+select lives_ok($$select import_contacts((select id from jk), (select jsonb_agg(jsonb_build_object('recordId', 'C' || g, 'lastName', '共通', 'phones', jsonb_build_array('+819000000000'))) from generate_series(1, 7) g))$$,
+  '同じ番号の 7 人を取り込める');
+select is((select count(*)::int from duplicate_candidates d join contact_sources s on s.contact_id in (d.contact_id_a, d.contact_id_b)
+  where s.source_app_id = 'app-test' and s.source_record_id like 'C%'), 0, '6 人以上が共有する番号は重複候補にしない（共通の番号）');
 select lives_ok($$select import_set_resume((select id from jk), 120)$$, '再開位置を記録できる');
 select lives_ok($$select import_set_resume((select id from jk), 50)$$, '小さい値は無視（後戻りしない）');
 select lives_ok($$select import_finish((select id from jk), 'completed')$$, 'kintone API のジョブを完了できる');
