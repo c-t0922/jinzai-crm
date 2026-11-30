@@ -204,7 +204,7 @@ export function CsvImport() {
             {blocked.length ? (
               <p className="flex items-start gap-2 rounded-md bg-amber-50 p-3 text-xs text-amber-900">
                 <Ban className="mt-0.5 size-4 shrink-0" aria-hidden />
-                <span>次の列は住宅ローン・借入・資産等に関わるため取り込みません：{blocked.join("、")}</span>
+                <span>次の列は信用情報・住宅ローン審査・資産等に関わるため取り込みません：{blocked.join("、")}</span>
               </p>
             ) : null}
             <Field label="kintone アプリ（取り込み元の識別名・番号）" htmlFor="app-id" hint="同じアプリ名で再取り込みすると、レコード番号で照合して更新します（二重登録しません）。">
