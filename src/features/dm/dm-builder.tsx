@@ -112,7 +112,7 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
               <summary className="cursor-pointer text-xs font-medium text-slate-600">受け取る人の見え方（例：山田様）</summary>
               <p className="mt-2 font-medium">{personalize(subject, "山田")}</p>
               <p className="mt-2 whitespace-pre-wrap text-slate-700">{personalize(body, "山田")}</p>
-              <p className="mt-3 text-center"><span className="inline-block rounded-md bg-primary px-4 py-2 text-xs font-bold text-white">専用ページでご案内を見る</span></p>
+              <p className="mt-3 text-center"><span className="inline-block rounded-md bg-primary px-4 py-2 text-xs font-bold text-white">専用ページ（招待状）を開く</span></p>
               <p className="mt-3 text-xs text-slate-500">送信者名・住所・問い合わせ先・配信停止リンク</p>
             </details>
           </CardContent>

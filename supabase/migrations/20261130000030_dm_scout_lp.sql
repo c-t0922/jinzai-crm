@@ -69,7 +69,7 @@ begin
       t := (d + make_interval(mins => m))::timestamp at time zone 'Asia/Tokyo';
       if t >= earliest then
         select count(*) into used from dm_recipients where booked_slot = t and response = 'call_wanted';
-        day_slots := day_slots || jsonb_build_object('at', t, 'ok', used < cap or t = p_keep);
+        day_slots := day_slots || jsonb_build_object('at', t, 'ok', used < cap or t = p_keep, 'left', greatest(cap - used, 0));
       end if;
       m := m + sm;
     end loop;

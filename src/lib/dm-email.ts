@@ -46,13 +46,15 @@ export function buildDmEmail(input: { subject: string; body: string; lastName: s
   ].join("\n");
   const p = (s: string) => escapeHtml(s).replace(/\n/g, "<br>");
   const html = `<!doctype html><html lang="ja"><body style="margin:0;padding:24px;background:#f8fafc;font-family:sans-serif;color:#0f172a">
-<div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:24px;font-size:15px;line-height:1.8">
+<div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e9dcc3;border-radius:10px;overflow:hidden">
+<div style="background:#0c1733;padding:22px 24px;text-align:center"><div style="color:#b8955a;font-size:11px;letter-spacing:6px">PRIVATE INVITATION</div><div style="color:#ffffff;font-size:20px;margin-top:8px;font-family:serif">${escapeHtml(personalize(PLACEHOLDER_LAST_NAME, input.lastName))} 様へ　特別なご招待</div></div>
+<div style="padding:24px;font-size:15px;line-height:1.8">
 <p style="margin:0 0 20px">${p(body)}</p>
-<p style="margin:24px 0;text-align:center"><a href="${escapeHtml(urls.reply)}" style="display:inline-block;background:#1e3a8a;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:6px;font-weight:bold">専用ページでご案内を見る</a></p>
+<p style="margin:24px 0;text-align:center"><a href="${escapeHtml(urls.reply)}" style="display:inline-block;background:#0c1733;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;border:1px solid #b8955a;font-weight:bold">専用ページ（招待状）を開く</a></p>
 <p style="margin:0;font-size:12px;color:#64748b">ボタンの先は、${escapeHtml(personalize(PLACEHOLDER_LAST_NAME, input.lastName))}様専用のページです。ご都合のよい日時を選んでご予約いただけます。</p>
 <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0">
 <p style="margin:0;font-size:12px;color:#64748b">${footer.map(escapeHtml).join("<br>")}<br>今後このようなメールが不要な方は<a href="${escapeHtml(urls.stop)}" style="color:#475569">こちらから配信停止</a>できます。</p>
-</div></body></html>`;
+</div></div></body></html>`;
   return { subject, text, html, unsubscribeUrl: urls.oneClick };
 }
 
