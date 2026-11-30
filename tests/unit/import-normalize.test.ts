@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { birthYearFromAge, parseIncomeBand, convertRow, guessMapping, isBlockedColumn, normalizeGender, normalizePhoneJp, normalizePref, parseBirthDate, parseDateJst, splitName } from "@/lib/import/normalize";
+import { birthYearFromAge, normalizeEmployment, parseDebtBand, parseIncomeBand, convertRow, guessMapping, isBlockedColumn, normalizeGender, normalizePhoneJp, normalizePref, parseBirthDate, parseDateJst, splitName } from "@/lib/import/normalize";
 
 describe("電話番号の正規化（架空の番号）", () => {
   it.each([
@@ -30,7 +30,7 @@ describe("その他の正規化", () => {
 });
 
 describe("取り込み禁止の列", () => {
-  it.each(["住宅ローン審査結果", "借入状況", "自己資金", "金融資産", "借入額", "事前審査取得日"])("%s は取り込まない", (h) => expect(isBlockedColumn(h)).toBe(true));
+  it.each(["住宅ローン審査結果", "借入状況", "自己資金", "金融資産", "事前審査取得日", "CIC/JICC 格納ドライブ"])("%s は取り込まない", (h) => expect(isBlockedColumn(h)).toBe(true));
   it.each(["氏名", "電話番号", "都道府県", "年収"])("%s は取り込める", (h) => expect(isBlockedColumn(h)).toBe(false));
   it("推測でも禁止列は選ばれない", () => {
     const m = guessMapping(["レコード番号", "氏名", "携帯電話", "住宅ローン審査結果", "年収"]);
@@ -97,6 +97,19 @@ describe("性別・生年月日・年齢", () => {
     ["500万円以上", "500plus"], ["700万円以上", "500plus"], ["600～699万円", "500plus"], ["510", "500plus"],
     ["4500000", "400"], ["４５０万円", "400"], ["不明", null], ["", null],
   ])("年収 %s → 帯 %s", (raw, band) => expect(parseIncomeBand(raw)).toBe(band));
+  it.each([
+    ["正社員", "full_time"], ["アルバイト", "part_time"], ["パート", "part_time"], ["個人事業主", "self_employed"],
+    ["専業主婦", "homemaker"], ["派遣", "dispatch"], ["契約社員", "contract"], ["その他", "other"], ["賃貸", null], ["", null],
+  ])("雇用形態 %s → %s", (raw, v) => expect(normalizeEmployment(raw)).toBe(v));
+  it.each([
+    ["なし(0円)", "none"], ["なし", "none"], ["100万円未満", "u100"], ["〜100万円未満", "u100"], ["100万未満", "u100"],
+    ["100～199万円", "100"], ["200~299万", "200"], ["500万円以上", "500plus"], ["あり", null],
+  ])("借入額 %s → %s", (raw, v) => expect(parseDebtBand(raw)).toBe(v));
+  it("借入額だけは取り込めるが、借入状況・事前審査は取り込まない", () => {
+    expect(isBlockedColumn("借入額")).toBe(false);
+    expect(isBlockedColumn("借入状況")).toBe(true);
+    expect(isBlockedColumn("住宅ローンの事前審査の状況")).toBe(true);
+  });
   it("取り込み行に年収の帯が入る（金額は持たない）", () => {
     const r = convertRow(["1", "山田 花子", "400～499万円"], { recordId: 0, fullName: 1, income: 2 });
     expect(r.ok && r.row.incomeBand).toBe("400");

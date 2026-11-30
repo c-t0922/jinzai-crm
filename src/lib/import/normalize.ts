@@ -21,6 +21,8 @@ export const TARGET_FIELDS = {
   birthDate: { label: "生年月日", required: false, hints: ["生年月日", "誕生日", "生年月日（本人）"] },
   age: { label: "年齢（生年月日がない場合）", required: false, hints: ["年齢", "年令", "年齢（本人）"] },
   income: { label: "年収（帯で保存）", required: false, hints: ["年収", "年収（本人）", "本人年収"] },
+  debt: { label: "借入額（帯で保存）", required: false, hints: ["借入額", "借り入れ額", "借入総額"] },
+  employment: { label: "雇用形態", required: false, hints: ["雇用形態", "就業形態", "職業", "勤務形態"] },
   inquiredAt: { label: "初回問合せ日", required: false, hints: ["問合せ日", "問い合わせ日", "反響日", "初回問合せ日", "登録日", "作成日時"] },
   sourceDetail: { label: "流入元の詳細（媒体・LP名）", required: false, hints: ["流入元", "媒体", "反響媒体", "問合せ経路", "流入経路"] },
   consent: { label: "人材事業の利用許諾", required: false, hints: ["人材", "利用許諾", "同意", "キャリア案内"] },
@@ -32,9 +34,13 @@ export type Mapping = Partial<Record<TargetField, number>>;
  * 取り込み禁止の列（指示書：住宅ローン審査結果・借入状況・資産情報をターゲティングに使わない）。
  * 列名にこれらの語を含む列は対応付けできず、データも送信しない。
  * 年収は 2026-11-30 の社長判断で対象から外した（金額は持たず、帯だけ保存する。docs/13 E12）。
+ * 借入額（本人申告）も同日の社長判断で、ランク付け・リスト管理用に帯だけ取り込む（docs/13 E13）。
+ * 「借入状況」「事前審査」などそれ以外の借入・審査の項目は引き続き取り込まない。
  */
-const BLOCKED = ["ローン", "借入", "借り入れ", "審査", "資産", "預金", "貯金", "融資", "返済", "債務", "与信", "勤続", "自己資金", "頭金", "金利", "銀行", "保証"];
+const ALLOWED_EXCEPTIONS = /^(借入額|借り入れ額|借入総額)(（本人申告）)?$/;
+const BLOCKED = ["ローン", "CIC", "JICC", "信用情報", "借入", "借り入れ", "審査", "資産", "預金", "貯金", "融資", "返済", "債務", "与信", "勤続", "自己資金", "頭金", "金利", "銀行", "保証"];
 export function isBlockedColumn(header: string) {
+  if (ALLOWED_EXCEPTIONS.test(header.trim())) return false;
   return BLOCKED.some((w) => header.includes(w));
 }
 
@@ -143,6 +149,62 @@ export function birthYearFromAge(raw: string | null | undefined, today = new Dat
   return jstYear - a;
 }
 
+/** 借入額の帯（本人申告、万円）。金額そのものは保存しない */
+export const DEBT_BANDS = {
+  none: "なし",
+  u100: "100万円未満",
+  "100": "100〜199万円",
+  "200": "200〜299万円",
+  "300": "300〜399万円",
+  "400": "400〜499万円",
+  "500plus": "500万円以上",
+} as const;
+export type DebtBand = keyof typeof DEBT_BANDS;
+/** 借入額 → 帯。「なし」「なし(0円)」「0」は none。それ以外は年収と同じ帯 */
+export function parseDebtBand(raw: string | null | undefined): DebtBand | null {
+  if (!raw) return null;
+  const s = toHalfWidth(String(raw)).trim().replace(/\s/g, "");
+  if (/^(なし|無し|無|0円?)(\(0円\))?$/.test(s)) return "none";
+  return parseIncomeBand(s);
+}
+
+/** 雇用形態（本人申告） */
+export const EMPLOYMENT_TYPES = {
+  full_time: "正社員",
+  contract: "契約社員",
+  dispatch: "派遣",
+  part_time: "パート・アルバイト",
+  self_employed: "個人事業主・自営業",
+  executive: "会社役員・経営者",
+  civil_servant: "公務員",
+  homemaker: "専業主婦・主夫",
+  student: "学生",
+  unemployed: "無職・求職中",
+  other: "その他",
+} as const;
+export type EmploymentType = keyof typeof EMPLOYMENT_TYPES;
+
+/** 「正社員」「アルバイト」「個人事業主」等 → 区分。判定できなければ null */
+export function normalizeEmployment(raw: string | null | undefined): EmploymentType | null {
+  if (!raw) return null;
+  const v = toHalfWidth(String(raw)).trim().replace(/\s/g, "");
+  if (!v) return null;
+  const rules: [RegExp, EmploymentType][] = [
+    [/正社員|正規/, "full_time"],
+    [/契約|嘱託/, "contract"],
+    [/派遣/, "dispatch"],
+    [/パート|アルバイト|バイト/, "part_time"],
+    [/個人事業|自営|フリーランス/, "self_employed"],
+    [/役員|経営者|社長|代表/, "executive"],
+    [/公務員/, "civil_servant"],
+    [/専業主[婦夫]|主[婦夫]/, "homemaker"],
+    [/学生/, "student"],
+    [/無職|求職|離職|退職/, "unemployed"],
+    [/^その他$/, "other"],
+  ];
+  return rules.find(([re]) => re.test(v))?.[1] ?? null;
+}
+
 /** 年収の帯（万円）。金額そのものは保存しない */
 export const INCOME_BANDS = {
   u100: "100万円未満",
@@ -166,7 +228,7 @@ function bandOf(man: number): IncomeBand {
  */
 export function parseIncomeBand(raw: string | null | undefined): IncomeBand | null {
   if (!raw) return null;
-  const s = toHalfWidth(String(raw)).trim().replace(/[\s,]/g, "").replace(/[〜～~ー－-]/g, "~");
+  const s = toHalfWidth(String(raw)).trim().replace(/[\s,]/g, "").replace(/[〜～~ー－-]/g, "~").replace(/^~/, "");
   if (/^(\d+)万円?未満$/.test(s)) {
     const v = Number(s.match(/^(\d+)/)![1]);
     return v <= 100 ? "u100" : bandOf(v - 1);
@@ -201,6 +263,8 @@ export type ImportRow = {
   birthDate: string | null;
   birthYear: number | null;
   incomeBand: IncomeBand | null;
+  employment: EmploymentType | null;
+  debtBand: DebtBand | null;
 };
 
 export type RowResult = { ok: true; row: ImportRow; warnings: string[] } | { ok: false; reason: string };
@@ -256,6 +320,12 @@ export function convertRow(r: string[], map: Mapping, consent?: ConsentRule | nu
   const incomeRaw = cell(r, map.income);
   const incomeBand = parseIncomeBand(incomeRaw);
   if (incomeRaw && !incomeBand) warnings.push("年収の形式が不正");
+  const empRaw = cell(r, map.employment);
+  const employment = normalizeEmployment(empRaw);
+  if (empRaw && !employment) warnings.push("雇用形態を判定できません");
+  const debtRaw = cell(r, map.debt);
+  const debtBand = parseDebtBand(debtRaw);
+  if (debtRaw && !debtBand) warnings.push("借入額の形式が不正");
   const prefRaw = cell(r, map.pref);
   return {
     ok: true,
@@ -277,6 +347,8 @@ export function convertRow(r: string[], map: Mapping, consent?: ConsentRule | nu
       birthDate,
       birthYear,
       incomeBand,
+      employment,
+      debtBand,
     },
   };
 }

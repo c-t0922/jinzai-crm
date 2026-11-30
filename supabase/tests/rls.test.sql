@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(51);
+select plan(54);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -149,6 +149,14 @@ select throws_ok($$update contacts set income_band = '3500000' where false or id
 select ok((select (cl_preview('{"op":"and","rules":[{"field":"income_band","operator":"in","value":["300"]},{"field":"age","operator":"gte","value":"30"},{"field":"gender","operator":"in","value":["unknown"]}]}'::jsonb)->>'matched')::int >= 1),
   '年収帯・年齢・性別（不明）で絞り込める');
 select throws_ok($$select compile_filter('{"field":"loan_status","operator":"eq","value":"x"}'::jsonb)$$, '22023', null, 'ローン等の項目は条件に使えない');
+select lives_ok($$select import_contacts((select id from j2), '[
+  {"recordId":"E1","lastName":"雇用","firstName":"一","phones":[],"employment":"full_time","debtBand":"none"},
+  {"recordId":"E2","lastName":"雇用","firstName":"二","phones":[],"employment":"賃貸"}
+]'::jsonb)$$, '雇用形態つきで取り込める');
+select is((select string_agg(coalesce(employment_type, 'null'), ',' order by s.source_record_id) from contacts c join contact_sources s on s.contact_id = c.id
+           where s.source_app_id = 'app-test-2' and s.source_record_id in ('E1', 'E2')), 'full_time,null', '雇用形態は決まった区分だけ保存する');
+select is((select debt_band from contacts c join contact_sources s on s.contact_id = c.id
+           where s.source_app_id = 'app-test-2' and s.source_record_id = 'E1'), 'none', '借入額は帯だけ保存する');
 
 select * from finish();
 rollback;

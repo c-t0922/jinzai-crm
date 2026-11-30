@@ -61,10 +61,10 @@ describe("live（fetch を差し替えて検査）", () => {
   it("フォーム設定を読めない場合はレコード 1 件から推定（取り込み禁止は除外）", async () => {
     vi.stubGlobal("fetch", async (u: string) => u.includes("/app/form/fields.json")
       ? new Response(JSON.stringify({ code: "CB_NO02" }), { status: 403 })
-      : new Response(JSON.stringify({ records: [{ $id: { type: "__ID__", value: "1" }, 氏名: { type: "SINGLE_LINE_TEXT", value: "架空" }, 借入額: { type: "NUMBER", value: "1" } }] })));
+      : new Response(JSON.stringify({ records: [{ $id: { type: "__ID__", value: "1" }, 氏名: { type: "SINGLE_LINE_TEXT", value: "架空" }, 事前審査: { type: "SINGLE_LINE_TEXT", value: "1" } }] })));
     const { fields, blocked } = await createLiveKintoneReader(cfg).getFields();
     expect(fields.map((f) => f.code)).toEqual(["$id", "氏名"]);
-    expect(blocked).toEqual(["借入額"]);
+    expect(blocked).toEqual(["事前審査"]);
   });
 
   it("設定の検証", () => {
@@ -80,14 +80,14 @@ describe("変換", () => {
     const { fields, blocked } = pickFields({
       a: { type: "SINGLE_LINE_TEXT", code: "氏名", label: "氏名" },
       b: { type: "DROP_DOWN", code: "loan", label: "住宅ローン審査結果" },
-      c: { type: "NUMBER", code: "kariire", label: "借入額" },
+      c: { type: "NUMBER", code: "kariire", label: "借入状況" },
       d: { type: "USER_SELECT", code: "担当", label: "担当" },
       e: { type: "SUBTABLE", code: "表", label: "表" },
       f: { type: "RADIO_BUTTON", code: "性別", label: "性別", options: { 女性: { label: "女性", index: "1" }, 男性: { label: "男性", index: "0" } } },
     });
     expect(fields.map((f) => f.code)).toEqual(["$id", "氏名", "性別"]);
     expect(fields[2].options).toEqual(["男性", "女性"]);
-    expect(blocked).toEqual(["住宅ローン審査結果", "借入額"]);
+    expect(blocked).toEqual(["住宅ローン審査結果", "借入状況"]);
   });
   it("日時は JST に変換", () => {
     expect(isoToJst("2024-01-04T15:30:00Z")).toBe("2024-01-05 00:30");
