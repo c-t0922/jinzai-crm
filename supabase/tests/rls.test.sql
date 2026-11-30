@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(64);
+select plan(66);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -178,6 +178,14 @@ select is(home_summary()->>'scope', 'all', '経営陣は全体の集計を見ら
 select ok(not exists(select 1 from jsonb_array_elements(home_summary()->'apptsTodayList') x where x->>'name' is not null), '経営陣には顧客名を返さない');
 select pg_temp.logout();
 select throws_ok($$select home_summary()$$, null, null, '未ログインではホーム集計を取得できない');
+
+-- ---------- 顧客一覧の全件数（RLS で見える範囲だけ数える） ----------
+select pg_temp.login('caller01@example.test');
+select is(contacts_search_count('{"filter":{"op":"and","rules":[]}}'::jsonb), (select count(*) from contacts where deleted_at is null), '架電担当の件数は RLS で見える顧客だけ');
+select pg_temp.logout();
+select pg_temp.login('admin@example.test');
+select is(contacts_search_count('{"filter":{"op":"and","rules":[]}}'::jsonb), (select count(*) from contacts where deleted_at is null), '管理者は全件を数えられる');
+select pg_temp.logout();
 
 select * from finish();
 rollback;
