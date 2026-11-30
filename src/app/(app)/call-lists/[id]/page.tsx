@@ -7,18 +7,26 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { fmtDateTime, fmtNum, fmtPct, ratio } from "@/lib/format";
 import { ListAssign } from "@/features/call-lists/list-assign";
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
+import { EMPLOYMENT_TYPES } from "@/lib/import/normalize";
 
 export const metadata: Metadata = { title: "架電リスト詳細" };
 
 const FIELD_LABEL: Record<string, string> = {
   first_inquiry_at: "問い合わせ時期", area_pref: "居住エリア", primary_source: "流入元", call_count: "架電回数", last_called_at: "最終架電",
   last_call_result: "過去の架電結果", job_change_intent: "転職意向", queue_state: "対応状況", consent_status: "利用許諾",
+  employment: "雇用形態", age: "年齢", income_band: "年収", gender: "性別", debt_band: "借入額", dm_response: "DMの反応",
 };
+const VALUE_LABEL: Record<string, Record<string, string>> = { employment: { ...EMPLOYMENT_TYPES, unknown: "不明" } };
+const OP_SUFFIX: Record<string, string> = { gte: "歳以上", lte: "歳以下", is_null: "不明" };
 type Node = { op?: string; rules?: Node[]; field?: string; operator?: string; value?: unknown };
 function describe(n: Node): string {
   if (n.rules) return n.rules.map(describe).filter(Boolean).join(n.op === "or" ? " または " : " かつ ");
-  const v = Array.isArray(n.value) ? (n.value as string[]).join("・") : String(n.value ?? "");
-  return `${FIELD_LABEL[n.field ?? ""] ?? n.field}：${v}${n.operator === "not_in" ? " 以外" : ""}`;
+  const map = VALUE_LABEL[n.field ?? ""] ?? {};
+  const v = Array.isArray(n.value) ? (n.value as string[]).map((x) => map[x] ?? x).join("・") : n.operator === "is_null" ? "" : String(n.value ?? "");
+  const suffix = n.field === "age" ? OP_SUFFIX[n.operator ?? ""] ?? "" : n.operator === "not_in" ? " 以外" : n.operator === "is_null" ? "不明" : "";
+  return `${FIELD_LABEL[n.field ?? ""] ?? n.field}：${v}${suffix}`;
 }
 
 export default async function ListDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -45,6 +53,13 @@ export default async function ListDetail({ params }: { params: Promise<{ id: str
   const cur = stats.data?.current ?? {};
   return (
     <>
+      <div className="px-4 pt-4 md:px-6">
+        {/* 区分リスト（「東京都｜正社員｜30代」）なら、その都道府県の表へ戻る */}
+        <Link href={list.name.split("｜").length === 3 ? `/call-lists?pref=${encodeURIComponent(list.name.split("｜")[0] === "都道府県不明" ? "不明" : list.name.split("｜")[0])}` : "/call-lists"}
+          className="inline-flex items-center gap-0.5 text-xs text-slate-500 hover:text-accent-blue">
+          <ChevronLeft className="size-3.5" /> {list.name.split("｜").length === 3 ? `${list.name.split("｜")[0]} の表に戻る` : "架電リスト管理に戻る"}
+        </Link>
+      </div>
       <PageHeader title={list.name} description={describe(list.filter_definition) || "条件なし"} />
       <PageBody className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_380px]">
         <div className="space-y-4">

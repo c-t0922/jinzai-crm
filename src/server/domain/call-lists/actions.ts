@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { authorize, AppError } from "@/server/auth/session";
 import { ruleSchema, type FilterNode } from "@/lib/filter-schema";
-import { segmentFilter, segmentName, UNKNOWN_PREF, type AgeKey, type EmpKey } from "@/lib/call-list-segments";
+import { segmentFilter, segmentName, type AgeKey, type EmpKey } from "@/lib/call-list-segments";
 
 type R<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -97,33 +97,47 @@ export async function refreshList(listId: string): Promise<R<number>> {
 const prefSchema = z.string().trim().min(1).max(10);
 const cellKeySchema = z.object({ emp: z.enum(["F", "S", "P", "D", "O"]), age: z.enum(["2", "3", "4", "5", "X"]) });
 
-export type PrefCount = { pref: string; n: number };
+export type PrefCount = { pref: string; n: number; lists: number; assigned: number };
 export type SegmentCount = { emp: EmpKey; age: AgeKey; n: number; inList: number };
+export type SegmentList = { id: string; name: string; members: number; assigned: number; status: string };
 
 export async function getPrefCounts(): Promise<R<PrefCount[]>> {
   try {
     await authorize("calllists.manage");
     const supabase = await createSupabaseServer();
-    const { data, error } = await supabase.rpc("cl_segment_counts", { p_pref: null });
-    if (error) throw new Error(error.message);
-    return { ok: true, data: z.array(z.object({ pref: z.string(), n: z.number() })).parse(data ?? []) };
+    const [counts, summary] = await Promise.all([
+      supabase.rpc("cl_segment_counts", { p_pref: null }),
+      supabase.rpc("cl_pref_list_summary"),
+    ]);
+    if (counts.error) throw new Error(counts.error.message);
+    if (summary.error) throw new Error(summary.error.message);
+    const n = z.array(z.object({ pref: z.string(), n: z.number() })).parse(counts.data ?? []);
+    const sm = new Map(z.array(z.object({ pref: z.string(), lists: z.number(), assigned: z.number() })).parse(summary.data ?? []).map((x) => [x.pref, x]));
+    // 全員割当済みで未割当 0 人の都道府県も、リストがあれば一覧に出す
+    const prefs = new Map(n.map((x) => [x.pref, { ...x, lists: 0, assigned: 0 }]));
+    sm.forEach((v, k) => prefs.set(k, { pref: k, n: prefs.get(k)?.n ?? 0, lists: v.lists, assigned: v.assigned }));
+    const out = [...prefs.values()].sort((a, b) => b.n + b.assigned - (a.n + a.assigned));
+    return { ok: true, data: out };
   } catch (e) {
     return fail(e);
   }
 }
 
-export async function getSegmentCounts(pref: string): Promise<R<{ cells: SegmentCount[]; existing: string[] }>> {
+/** 都道府県の 雇用形態 × 年齢 の人数（未割当の架電可能者）と、作成済みの区分リスト */
+export async function getSegmentCounts(pref: string): Promise<R<{ cells: SegmentCount[]; lists: SegmentList[] }>> {
   try {
     await authorize("calllists.manage");
     const p = prefSchema.parse(pref);
     const supabase = await createSupabaseServer();
-    const [{ data, error }, lists] = await Promise.all([
+    const [counts, lists] = await Promise.all([
       supabase.rpc("cl_segment_counts", { p_pref: p }),
-      supabase.from("call_lists").select("name").neq("status", "archived").like("name", `${p === UNKNOWN_PREF ? "都道府県不明" : p}｜%`),
+      supabase.rpc("cl_segment_lists", { p_pref: p }),
     ]);
-    if (error) throw new Error(error.message);
-    const cells = z.array(cellKeySchema.extend({ n: z.number(), inList: z.number() })).parse(data ?? []);
-    return { ok: true, data: { cells, existing: (lists.data ?? []).map((l) => l.name) } };
+    if (counts.error) throw new Error(counts.error.message);
+    if (lists.error) throw new Error(lists.error.message);
+    const cells = z.array(cellKeySchema.extend({ n: z.number(), inList: z.number() })).parse(counts.data ?? []);
+    const ls = z.array(z.object({ id: z.string(), name: z.string(), members: z.number(), assigned: z.number(), status: z.string() })).parse(lists.data ?? []);
+    return { ok: true, data: { cells, lists: ls } };
   } catch (e) {
     return fail(e);
   }
