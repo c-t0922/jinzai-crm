@@ -65,6 +65,7 @@ export const PREFERRED_TIME_LABEL: Record<string, string> = {
 
 export const DM_RESPONSE_LABEL: Record<string, string> = {
   call_wanted: "電話希望",
+  replied: "返信あり（要確認）",
   not_interested: "今は不要",
   opt_out: "配信停止",
   no_response: "未反応（送信済み）",

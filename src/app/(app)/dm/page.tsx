@@ -11,10 +11,13 @@ import { EmptyState, ErrorState } from "@/components/states";
 import { fmtDateTime, fmtNum, fmtPct, ratio } from "@/lib/format";
 import { senderReady } from "@/lib/dm-email";
 import { DmSettingsForm } from "@/features/dm/dm-settings-form";
+import { SmsInboundButton } from "@/features/dm/sms-inbound-button";
+import { getSmsProvider } from "@/server/integrations/sms";
 import type { DmSettings } from "@/server/domain/dm/actions";
 import { STATUS_BADGE, type CampaignRow } from "@/features/dm/shared";
 
 export const metadata: Metadata = { title: "DM配信" };
+export const dynamic = "force-dynamic";
 
 export default async function DmPage() {
   await requireUser("dm.manage");
@@ -24,23 +27,33 @@ export default async function DmPage() {
     supabase.from("call_rules").select("value").eq("key", "dm_settings").maybeSingle(),
     supabase.rpc("dm_sent_today"),
   ]);
+  const [{ data: smsTodayRaw }, { data: webhook }] = await Promise.all([
+    supabase.rpc("dm_sms_sent_today"),
+    supabase.from("call_rules").select("value").eq("key", "dm_sms_webhook").maybeSingle(),
+  ]);
   const s = (rule?.value ?? {}) as Partial<DmSettings>;
   const settings: DmSettings = {
     sender_name: s.sender_name ?? "", sender_email: s.sender_email ?? "", sender_address: s.sender_address ?? "", sender_contact: s.sender_contact ?? "",
     daily_limit: s.daily_limit ?? 300, resend_interval_days: s.resend_interval_days ?? 30,
+    sms_daily_limit_per_device: s.sms_daily_limit_per_device ?? 100, sms_interval_seconds: s.sms_interval_seconds ?? 30,
   };
+  const smsProvider = getSmsProvider();
+  const devices = smsProvider?.devices() ?? [];
+  const smsToday = (smsTodayRaw ?? {}) as Record<string, number>;
+  const inboundSet = !!(webhook?.value as { key_hash?: string } | undefined)?.key_hash;
   const ok = senderReady({ name: settings.sender_name, email: settings.sender_email, address: settings.sender_address, contact: settings.sender_contact });
+  const smsSenderOk = !!(settings.sender_name.trim() && settings.sender_address.trim() && settings.sender_contact.trim());
   const list = (rows ?? []) as CampaignRow[];
   return (
     <>
       <PageHeader
-        title="DM配信（メール）"
-        description="まずメールで案内し、「電話で話を聞きたい」を押した人にだけ電話します"
+        title="DM配信（メール・SMS）"
+        description="まずメールかSMSで案内し、反応した人にだけ電話します"
         actions={<Link href="/dm/new" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-white hover:bg-primary/90"><Plus className="size-4" /> 新しい配信</Link>}
       />
       <PageBody className="space-y-4">
         <ol className="grid grid-cols-1 gap-2 text-sm md:grid-cols-4">
-          {["送る相手と文面を決める", "今日の分を送信（1日の上限まで）", "本人がメールのボタンで「電話希望」を押す", "電話希望の人で架電リストを作り、架電センターで電話"].map((t, i) => (
+          {["送る相手と文面を決める", "今日の分を送信（1日の上限まで）", "本人がリンクで「電話希望」を押す・SMSに返信する", "電話希望の人で架電リストを作り、架電センターで電話"].map((t, i) => (
             <li key={t} className="flex items-start gap-2 rounded-lg border border-border bg-white p-3">
               <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-white">{i + 1}</span><span>{t}</span>
             </li>
@@ -50,22 +63,23 @@ export default async function DmPage() {
         <Card>
           <CardHeader>
             <CardTitle>配信一覧</CardTitle>
-            <span className="tabular text-xs text-slate-500">今日の送信 {fmtNum(today as number | null)} / {fmtNum(settings.daily_limit)} 通</span>
+            <span className="tabular text-xs text-slate-500">今日のメール送信 {fmtNum(today as number | null)} / {fmtNum(settings.daily_limit)} 通</span>
           </CardHeader>
           <CardContent className="p-0">
             {error ? <ErrorState description="配信一覧を読み込めませんでした" /> : !list.length ? (
               <EmptyState title="配信はまだありません" description="「新しい配信」から送る相手と文面を決めてください" />
             ) : (
               <Table>
-                <THead><tr><TH>配信名</TH><TH>状態</TH><TH className="text-right">対象</TH><TH className="text-right">送信済み</TH><TH className="text-right">電話希望</TH><TH className="text-right">反応率</TH><TH className="text-right">不要・配信停止</TH><TH>作成</TH></tr></THead>
+                <THead><tr><TH>配信名</TH><TH>種類</TH><TH>状態</TH><TH className="text-right">対象</TH><TH className="text-right">送信済み</TH><TH className="text-right">電話希望</TH><TH className="text-right">反応率</TH><TH className="text-right">不要・配信停止</TH><TH>作成</TH></tr></THead>
                 <TBody>
                   {list.map((c) => (
                     <TR key={c.id}>
                       <TD><Link href={`/dm/${c.id}`} className="font-medium hover:text-accent-blue">{c.name}</Link></TD>
+                      <TD>{c.channel === "sms" ? <Badge tone="violet">SMS</Badge> : <Badge>メール</Badge>}</TD>
                       <TD>{STATUS_BADGE[c.status]}</TD>
                       <TD className="tabular text-right">{fmtNum(c.targetCount)}</TD>
                       <TD className="tabular text-right">{fmtNum(c.sent)}</TD>
-                      <TD className="tabular text-right font-semibold text-primary">{fmtNum(c.callWanted)}</TD>
+                      <TD className="tabular text-right font-semibold text-primary">{fmtNum(c.callWanted)}{c.replied ? <span className="ml-1 text-xs font-normal text-amber-700">＋返信{fmtNum(c.replied)}</span> : null}</TD>
                       <TD className="tabular text-right">{fmtPct(ratio(c.callWanted, c.sent))}</TD>
                       <TD className="tabular text-right">{fmtNum(c.optOut + c.notInterested)}</TD>
                       <TD className="tabular text-xs">{fmtDateTime(c.createdAt)}</TD>
@@ -79,11 +93,39 @@ export default async function DmPage() {
 
         <Card>
           <CardHeader>
+            <CardTitle>SMS を送る端末（Android）</CardTitle>
+            {!smsProvider ? <Badge tone="rose">未設定</Badge> : smsProvider.live ? <Badge tone="emerald">{fmtNum(devices.length)}台 接続設定済み</Badge> : <Badge tone="amber">開発用（実際には送りません）</Badge>}
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            {!smsProvider ? (
+              <p className="text-slate-600">端末のアプリ（SMSGate）のユーザー名・パスワードが未設定です。設定手順に沿って Netlify の環境変数 <code>SMS_GATEWAY_ACCOUNTS</code> に入力してください。</p>
+            ) : (
+              <>
+                <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                  {devices.map((d) => (
+                    <li key={d.key} className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                      <span>{d.label}</span>
+                      <span className="tabular text-xs text-slate-500">今日 {fmtNum(smsToday[d.key] ?? 0)} / {fmtNum(settings.sms_daily_limit_per_device)} 通</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SmsInboundButton />
+                  <span className="text-xs text-slate-500">{inboundSet ? "返信の受け取りは設定済みです（端末を入れ替えたときはもう一度押してください）" : "SMS への返信（「はい」「停止」など）を CRM に取り込むために、最初に一度押してください"}</span>
+                </div>
+              </>
+            )}
+            <p className="text-xs text-slate-500">送信は 9〜20 時（日本時間）だけ。送信中は画面を開いたままにしてください（{fmtNum(settings.sms_interval_seconds)}秒おきに1台1通ずつ送ります）。</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
             <CardTitle>送信者情報</CardTitle>
-            {ok ? <Badge tone="emerald">設定済み</Badge> : <Badge tone="rose">未設定（送信できません）</Badge>}
+            {ok ? <Badge tone="emerald">設定済み</Badge> : smsSenderOk ? <Badge tone="amber">SMS のみ送信可（メールは送信元アドレスが未設定）</Badge> : <Badge tone="rose">未設定（送信できません）</Badge>}
           </CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-xs text-slate-500">広告・宣伝のメールには、法律（特定電子メール法）で送信者名・住所・問い合わせ先・配信停止の方法の表示が必要です。ここで入力した内容がすべてのメールの末尾に自動で入ります。</p>
+            <p className="text-xs text-slate-500">広告・宣伝のメール・SMS には、法律（特定電子メール法）で送信者名・住所・問い合わせ先・配信停止の方法の表示が必要です。メールは末尾に自動で入り、SMS は送信者名と「停止と返信」を本文に、住所・問い合わせ先をリンク先に表示します。</p>
             <DmSettingsForm initial={settings} />
           </CardContent>
         </Card>

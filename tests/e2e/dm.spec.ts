@@ -13,6 +13,7 @@ test.describe("DM 配信", () => {
     await expect(page.getByText("設定済み")).toBeVisible();
 
     await page.goto("/dm/new");
+    await page.getByRole("radio", { name: "メール" }).click();
     await page.getByRole("button", { name: "東京都" }).click();
     await expect(page.getByTestId("dm-eligible")).not.toHaveText("—");
     await page.fill("#dm-cname", "E2E 東京");
@@ -54,6 +55,48 @@ test.describe("DM 配信", () => {
     await expect(page.getByText("配信を停止しました")).toBeVisible();
     [row] = await sql<{ response: string | null }>("select response from dm_recipients where id = $1", [r.id]);
     expect(row.response).toBe("opt_out");
+  });
+
+  test("SMS を端末ごとに送り、「はい」の返信で電話希望になる", async ({ page, request }) => {
+    await login(page, "admin@example.test", "/dm");
+    await page.fill("#dm-name", "テスト株式会社 人材紹介");
+    await page.fill("#dm-addr", "東京都千代田区丸の内1-1-1");
+    await page.fill("#dm-contact", "03-0000-0000");
+    await page.fill("#dm-sms-interval", "5");
+    await page.getByRole("button", { name: "保存" }).click();
+    await expect(page.getByText("今日 0 / 100 通").first()).toBeVisible();
+
+    await page.goto("/dm/new");
+    await expect(page.getByRole("radio", { name: /SMS/ })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("button", { name: "神奈川県" }).click();
+    await expect(page.getByTestId("dm-eligible")).not.toHaveText("—");
+    await expect(page.getByText("配信停止は「停止」と返信")).toBeVisible();
+    await page.fill("#dm-cname", "E2E SMS 神奈川");
+    await page.fill("#dm-max", "3");
+    await page.getByRole("button", { name: /3 人で配信を作成/ }).click();
+    await page.waitForURL(/\/dm\/[0-9a-f-]{36}$/);
+    const campaignId = page.url().split("/").pop()!;
+
+    await page.getByTestId("dm-send").click();
+    await expect(page.getByText(/次の送信まで/)).toBeVisible();
+    await expect(page.getByText(/3件送信/)).toBeVisible({ timeout: 30_000 });
+    const devices = await sql<{ device_key: string }>("select distinct device_key from dm_recipients where campaign_id = $1 and status = 'sent'", [campaignId]);
+    expect(devices.length).toBe(2);
+
+    // 端末アプリからの返信の転送（Webhook）。鍵はテスト用に直接登録する
+    const key = "e2e_key_abcdefghijklmnopqrstuv";
+    await sql("update call_rules set value = jsonb_build_object('key_hash', encode(extensions.digest($1::text, 'sha256'), 'hex')) where key = 'dm_sms_webhook'", [key]);
+    const [r] = await sql<{ phone: string }>(
+      `select p.phone_e164 as phone from dm_recipients r join contact_phones p on p.contact_id = r.contact_id and p.phone_e164 ~ '^\\+81[789]0'
+       where r.campaign_id = $1 and r.status = 'sent' order by p.is_primary desc limit 1`, [campaignId]);
+    const bad = await request.post(`/api/webhooks/sms?key=wrong_key_abcdefghijklmnopqrs`, { data: { event: "sms:received", payload: { phoneNumber: r.phone, message: "はい" } } });
+    expect(bad.status()).toBe(401);
+    const res = await request.post(`/api/webhooks/sms?key=${key}`, { data: { event: "sms:received", payload: { phoneNumber: r.phone, message: "はい、お願いします" } } });
+    expect(res.status()).toBe(200);
+
+    await page.reload();
+    await expect(page.getByTestId("dm-call-wanted")).toContainText("1");
+    await expect(page.getByText("「はい、お願いします」")).toBeVisible();
   });
 
   test("無効なリンクは「見つかりません」", async ({ page }) => {
