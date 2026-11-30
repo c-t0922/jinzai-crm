@@ -9,7 +9,7 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { fmtNum } from "@/lib/format";
 import { RESULT_LABEL } from "@/components/status";
-import { INCOME_BANDS, PREFS } from "@/lib/import/normalize";
+import { EMPLOYMENT_TYPES, INCOME_BANDS, PREFS } from "@/lib/import/normalize";
 import { createList, previewList, type FilterNode, type Preview } from "@/server/domain/call-lists/actions";
 
 type Rule = { field: string; operator: string; value: unknown };
@@ -22,6 +22,7 @@ const FIELDS: Record<string, { label: string; ops: { op: string; label: string }
   area_pref: { label: "居住エリア（都道府県）", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: PREFS.map((x) => [x, x]) },
   gender: { label: "性別", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: [["male", "男性"], ["female", "女性"], ["other", "その他"], ["unknown", "不明"]] },
   age: { label: "年齢（概算）", ops: [{ op: "gte", label: "以上" }, { op: "lte", label: "以下" }, { op: "is_null", label: "不明" }], input: "number", unit: "歳" },
+  employment: { label: "雇用形態（本人申告）", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: [...Object.entries(EMPLOYMENT_TYPES), ["unknown", "不明"]] },
   income_band: { label: "年収（本人申告の帯）", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: [...Object.entries(INCOME_BANDS), ["unknown", "不明"]] },
   primary_source: { label: "流入元", ops: [{ op: "in", label: "いずれか" }], input: "multi", options: [["kintone", "kintone（住宅）"], ["lp", "人材LP"], ["manual", "手動登録"]] },
   call_count: { label: "過去の架電回数", ops: [{ op: "eq", label: "＝" }, { op: "gte", label: "以上" }, { op: "lte", label: "以下" }], input: "number" },
