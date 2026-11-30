@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { fmtDateTime, fmtNum, fmtPct, ratio } from "@/lib/format";
 import { ListAssign } from "@/features/call-lists/list-assign";
+import { ListMembers } from "@/features/call-lists/list-members";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { EMPLOYMENT_TYPES } from "@/lib/import/normalize";
@@ -29,9 +30,10 @@ function describe(n: Node): string {
   return `${FIELD_LABEL[n.field ?? ""] ?? n.field}：${v}${suffix}`;
 }
 
-export default async function ListDetail({ params }: { params: Promise<{ id: string }> }) {
+export default async function ListDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ after?: string; page?: string }> }) {
   await requireUser("calllists.manage");
   const { id } = await params;
+  const sp = await searchParams;
   const supabase = await createSupabaseServer();
   const { data: list } = await supabase.from("call_lists").select("*, teams(name)").eq("id", id).maybeSingle();
   if (!list) notFound();
@@ -73,6 +75,7 @@ export default async function ListDetail({ params }: { params: Promise<{ id: str
               <Card key={k}><CardContent><p className="text-xs text-slate-500">{k}</p><p className="tabular mt-1 text-2xl font-semibold">{v}</p></CardContent></Card>
             ))}
           </div>
+          <ListMembers listId={list.id} total={list.member_count} after={sp.after} page={Math.max(1, Number(sp.page) || 1)} />
           <Card>
             <CardHeader><CardTitle>担当者別の割当状況</CardTitle></CardHeader>
             <CardContent>
