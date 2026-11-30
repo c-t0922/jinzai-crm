@@ -278,7 +278,7 @@ export async function bulkGrantConsent(input: z.input<typeof bulkSchema> & { fir
       const { data: cnt } = await supabase.rpc("contacts_count", { p: { filter } });
       if (Number(cnt) !== p.confirmCount) throw new AppError("VALIDATION", "対象件数が変わりました。もう一度件数を確認してください");
     }
-    const { data, error } = await supabase.rpc("consent_bulk_grant", { p_filter: filter, p_basis: p.basis, p_terms: p.terms, p_note: p.note ?? null, p_limit: 5000 });
+    const { data, error } = await supabase.rpc("consent_bulk_grant", { p_filter: filter, p_basis: p.basis, p_terms: p.terms, p_note: p.note ?? null, p_limit: 2000 });
     if (error) throw new Error(error.message);
     revalidatePath("/admin/consents");
     return { ok: true, data: data as number };

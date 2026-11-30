@@ -54,11 +54,18 @@ export function BulkGrantForm() {
       e.preventDefault();
       if (count === null) return;
       start(async () => {
-        // 5,000 件ずつ、対象がなくなるまで登録する（1 回で大量に登録するとタイムアウトするため）
+        // 2,000 件ずつ、対象がなくなるまで登録する（1 回で大量に登録するとタイムアウトするため）
         let total = 0;
         setDone(0);
-        for (let i = 0; i < 200; i++) {
+        for (let i = 0, retry = 0; i < 400; i++) {
           const r = await bulkGrantConsent({ source: source as "lp", pref: pref || undefined, basis, terms, note: note || undefined, confirmCount: count, first: i === 0 });
+          // 途中の一時的な失敗（タイムアウト等）は少し待って同じ続きから最大 3 回やり直す
+          if (!r.ok && i > 0 && retry < 3) {
+            retry++;
+            await new Promise((res) => setTimeout(res, 2000 * retry));
+            continue;
+          }
+          retry = 0;
           if (!r.ok) {
             setDone(null);
             toast.error(total > 0 ? `${total.toLocaleString("ja-JP")}件まで登録して止まりました：${r.error}（もう一度「対象件数を確認」から続きを登録できます）` : r.error);
