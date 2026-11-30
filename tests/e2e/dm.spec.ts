@@ -42,7 +42,7 @@ test.describe("DM 配信", () => {
     await p2.goto(`/r/${rcp2.token}`);
     await p2.getByRole("radiogroup", { name: "時間" }).getByRole("radio").and(p2.locator(":enabled")).first().click();
     await p2.getByTestId("lp-book").click();
-    await expect(p2.getByTestId("lp-booked")).toContainText("ご予約を受け付けました");
+    await expect(p2.getByTestId("lp-booked")).toContainText("ご予約を承りました");
     await anon.close();
     await expect.poll(async () => (await sql<{ booked_slot: string | null; opened_at: string | null }>("select booked_slot, opened_at from dm_recipients where token = $1", [rcp2.token]))[0].booked_slot).not.toBeNull();
 
