@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(36);
+select plan(44);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -91,6 +91,24 @@ select lives_ok($$select import_contacts((select id from j), '[{"recordId":"T1",
 select is((select count(*)::int from contact_sources where source_app_id = 'app-test'), 3, '再投入しても二重登録しない');
 select is((select consent_status::text from contacts c join contact_sources s on s.contact_id = c.id where s.source_record_id = 'T3' and s.source_app_id = 'app-test'), 'denied',
   '拒否済みの顧客は取り込みで許諾に戻らない');
+
+-- ---------- kintone API 取り込み ----------
+select pg_temp.logout();
+select pg_temp.login('caller01@example.test');
+select throws_ok($$select import_start_source('kintone_api', '99', 1)$$, 'P0001', 'FORBIDDEN', '架電担当者は kintone 取り込みを開始できない');
+select pg_temp.logout();
+select pg_temp.login('admin@example.test');
+select throws_ok($$select import_start_source('other', '99', 1)$$, 'P0001', 'VALIDATION', '取り込み元は csv / kintone_api のみ');
+create temp table jk as select import_start_source('kintone_api', 'app-test', 2) as id;
+select lives_ok($$select import_contacts((select id from jk), '[
+  {"recordId":"T1","lastName":"取込","firstName":"一郎API","phones":["+819011110001"]},
+  {"recordId":"K9","lastName":"API","firstName":"新規","phones":[]}
+]'::jsonb)$$, 'kintone API のジョブで取り込める');
+select is((select count(*)::int from contact_sources where source_app_id = 'app-test'), 4, 'CSV で取り込み済みのレコードは API でも二重登録しない');
+select lives_ok($$select import_set_resume((select id from jk), 120)$$, '再開位置を記録できる');
+select lives_ok($$select import_set_resume((select id from jk), 50)$$, '小さい値は無視（後戻りしない）');
+select lives_ok($$select import_finish((select id from jk), 'completed')$$, 'kintone API のジョブを完了できる');
+select is((select resume_after || ':' || status from sync_jobs where id = (select id from jk)), '120:completed', '再開位置と状態が残る');
 
 -- ---------- 架電禁止の伝播 ----------
 select pg_temp.logout();
