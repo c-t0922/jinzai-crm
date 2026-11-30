@@ -46,3 +46,26 @@ export function segmentFilter(pref: string, emp: EmpKey, age: AgeKey): FilterNod
   }
   return { op: "and", rules };
 }
+
+/** 年収の帯（本人申告。docs/13 E12）＋不明。架電リストの年収ボタン用（P2-CL-05） */
+export const INCOME_OPTIONS: [string, string][] = [
+  ["u100", "100万未満"], ["100", "100万台"], ["200", "200万台"], ["300", "300万台"], ["400", "400万台"], ["500plus", "500万以上"], ["unknown", "不明"],
+];
+const INCOME_KEYS = new Set(INCOME_OPTIONS.map(([k]) => k));
+
+/** URL の ?income=300,400 を帯の配列に（不正な値は捨てる）。指定なしは null＝すべて */
+export function parseIncome(v: string | string[] | undefined | null): string[] | null {
+  const s = Array.isArray(v) ? v.join(",") : v ?? "";
+  const keys = [...new Set(s.split(",").map((x) => x.trim()).filter((x) => INCOME_KEYS.has(x)))];
+  return keys.length ? keys : null;
+}
+
+/** 帯を 1 つ押したときの新しい選択（押したものを追加／外す）。全部外れたら null＝すべて */
+export function toggleIncome(cur: string[] | null, key: string | null): string[] | null {
+  if (key === null) return null;
+  const set = new Set(cur ?? []);
+  if (set.has(key)) set.delete(key);
+  else set.add(key);
+  const out = INCOME_OPTIONS.map(([k]) => k).filter((k) => set.has(k));
+  return out.length ? out : null;
+}

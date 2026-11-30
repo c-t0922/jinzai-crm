@@ -8,14 +8,16 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { fmtDateTime, fmtNum } from "@/lib/format";
 import { SegmentBoard } from "@/features/call-lists/segment-builder";
+import { parseIncome } from "@/lib/call-list-segments";
 import { getPrefCounts, getSegmentCounts } from "@/server/domain/call-lists/actions";
 
 export const metadata: Metadata = { title: "架電リスト管理" };
 
 /** 架電リスト管理：都道府県 → 雇用形態 × 年齢 の表で見る（P2-CL-02）。区分以外の条件で作ったリストは下に一覧 */
-export default async function CallListsPage({ searchParams }: { searchParams: Promise<{ pref?: string }> }) {
+export default async function CallListsPage({ searchParams }: { searchParams: Promise<{ pref?: string; income?: string }> }) {
   await requireUser("calllists.manage");
-  const { pref: qp } = await searchParams;
+  const { pref: qp, income: qi } = await searchParams;
+  const income = parseIncome(qi);
   const supabase = await createSupabaseServer();
   const [prefs, others] = await Promise.all([
     getPrefCounts(),
@@ -23,7 +25,7 @@ export default async function CallListsPage({ searchParams }: { searchParams: Pr
   ]);
   const list = prefs.ok ? prefs.data : [];
   const pref = list.find((p) => p.pref === qp)?.pref ?? list[0]?.pref ?? null;
-  const first = pref ? await getSegmentCounts(pref) : null;
+  const first = pref ? await getSegmentCounts(pref, income) : null;
   return (
     <>
       <PageHeader
@@ -33,7 +35,7 @@ export default async function CallListsPage({ searchParams }: { searchParams: Pr
       />
       <PageBody className="space-y-4">
         {prefs.ok ? (
-          <SegmentBoard key={pref ?? ""} prefs={list} initialPref={pref} initial={first?.ok ? first.data : null} />
+          <SegmentBoard key={pref ?? ""} prefs={list} initialPref={pref} initialIncome={income} initial={first?.ok ? first.data : null} />
         ) : (
           <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{prefs.error}</p>
         )}
