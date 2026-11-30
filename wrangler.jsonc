@@ -1,0 +1,14 @@
+// Cloudflare Workers（無料プラン）で本番運用する設定。鍵は Cloudflare の「変数とシークレット」に入力し、ここには書かない。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "iegao-jinzai-crm",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "iegao-jinzai-crm" }],
+  // 公開値（秘密ではない既定値）。Supabase の URL・anon キー・各種 API キーはダッシュボードで設定する。
+  "vars": { "APP_TIMEZONE": "Asia/Tokyo", "CTI_MODE": "manual", "MFA_ENFORCE": "true" },
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}

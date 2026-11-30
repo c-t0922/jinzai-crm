@@ -46,3 +46,9 @@ supabase/.branches
 supabase/.temp
 test-results/
 playwright-report/
+
+# cloudflare（OpenNext のビルド結果・wrangler のローカル状態）
+.open-next/
+.wrangler/
+.dev.vars*
+!.dev.vars.example

@@ -98,7 +98,7 @@ export default async function DmPage() {
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             {!smsProvider ? (
-              <p className="text-slate-600">端末のアプリ（SMSGate）のユーザー名・パスワードが未設定です。設定手順に沿って Netlify の環境変数 <code>SMS_GATEWAY_ACCOUNTS</code> に入力してください。</p>
+              <p className="text-slate-600">端末のアプリ（SMSGate）のユーザー名・パスワードが未設定です。設定手順に沿って Cloudflare の環境変数（Secret）<code>SMS_GATEWAY_ACCOUNTS</code> に入力してください。</p>
             ) : (
               <>
                 <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">

@@ -1,16 +1,16 @@
 # 15. 本番環境の構成と運用開始手順
 
-版：2026-11-28（架電開始目標 2026-11-30）。費用は無料プランのみ。
+版：2026-11-28（架電開始目標 2026-11-30）。2026-11-30 に公開先を Netlify から Cloudflare に移行。費用は無料プランのみ。
 
 ## 1. 構成
 
 | 項目 | 内容 |
 |---|---|
-| アプリ | Netlify（Free）プロジェクト `iegao-jinzai-crm` → https://iegao-jinzai-crm.netlify.app 。`main` への反映で自動公開 |
+| アプリ | Cloudflare Workers（Free）の Worker `iegao-jinzai-crm`（OpenNext でビルド、`wrangler.jsonc`）→ `https://iegao-jinzai-crm.<アカウント名>.workers.dev` 。GitHub 連携（Workers Builds）で `main` への反映時に自動公開。旧 Netlify（https://iegao-jinzai-crm.netlify.app）は無料クレジット切れで更新停止のため使わない |
 | DB・認証 | Supabase（Free）プロジェクト `jinzai-crm`（東京 ap-northeast-1）。GitHub 連携で `main` へのマージ時に `supabase/migrations` を自動適用 |
 | 発信 | 手持ちの電話（`CTI_MODE=manual`、本番の既定値）。Twilio は後日 |
-| 環境変数（Netlify） | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY`（秘密。社長が直接入力、リポジトリ・チャットに残さない） |
-| 認証設定（Supabase） | 新規登録オフ、Site URL = 本番 URL、Redirect URLs = `https://iegao-jinzai-crm.netlify.app/**` |
+| 環境変数（Cloudflare） | ① ビルド用（Settings → Build → Variables and secrets）：`NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`（画面側に埋め込まれるためビルド時に必要）。② 実行用（Settings → Variables and secrets）：同じ 2 つ＋ `SUPABASE_SERVICE_ROLE_KEY`・`BREVO_API_KEY`・`SMS_GATEWAY_ACCOUNTS`・`KINTONE_*` などの秘密（種類は Secret。社長が直接入力、リポジトリ・チャットに残さない）。`CTI_MODE=manual`・`MFA_ENFORCE=true`・`APP_TIMEZONE` は `wrangler.jsonc` の既定値 |
+| 認証設定（Supabase） | 新規登録オフ、Site URL = 本番 URL、Redirect URLs = 本番 URL + `/**` |
 
 ### 無料プランの制約
 
@@ -18,6 +18,8 @@
 - 7 日間アクセスが無いと一時停止（ダッシュボードから再開可）
 - 自動バックアップなし（顧客は kintone から再取り込みで復元可。架電履歴は失われうる）
 - 標準メールは Supabase 組織のメンバー以外に届かず、テンプレート変更不可 → 招待・パスワード設定はリンク発行方式
+- Cloudflare Workers Free：1 日 10 万リクエスト、1 リクエストの CPU 時間 10ms、Worker の大きさ 3MB（圧縮後。現在約 2.3MB）。サーバーは利用者に近い拠点（日本）で動くため、DB（東京）との往復が短い
+- `main` へのマージ時の自動ビルドは月 3,000 分まで（1 回約 3 分）
 
 ## 2. 最初の管理者（社長）
 
@@ -53,4 +55,12 @@
 
 ## 6. 変更の反映
 
-`main` にマージすると、Supabase がマイグレーションを適用し、Netlify が再ビルドして公開する。
+`main` にマージすると、Supabase がマイグレーションを適用し、Cloudflare（Workers Builds）が再ビルドして公開する。
+
+Workers Builds の設定：Build command `pnpm exec opennextjs-cloudflare build`、Deploy command `pnpm exec opennextjs-cloudflare deploy`、Production branch `main`。手元で確認する場合は `pnpm cf:preview`（`.dev.vars` に環境変数）。
+
+### 公開先（URL）を変えたときにやること
+
+1. Supabase → Authentication → URL Configuration：Site URL と Redirect URLs を新しい URL に
+2. CRM の「DM 配信」→「返信の受け取りを設定」を押し直す（SMSGate の返信先が新しい URL になる）
+3. 既に送った DM の反応リンクは古い URL のまま（古い公開先が動いている間は使える）
