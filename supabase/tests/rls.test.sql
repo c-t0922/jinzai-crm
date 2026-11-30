@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(108);
+select plan(110);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -40,6 +40,7 @@ select throws_ok($$select contacts_export('{"filter":{"op":"and","rules":[]}}'::
 select throws_ok($$select suppression_release((select id from suppression_list limit 1), 'test reason')$$, '42501', null, '架電担当は架電禁止を解除できない');
 select throws_ok($$select consent_bulk_grant('{"op":"and","rules":[]}'::jsonb, 'basis text', 'v1')$$, '42501', null, '架電担当は利用許諾を一括登録できない');
 select throws_ok($$select goal_set('org','2026-11','calls',1)$$, '42501', null, '架電担当は目標を設定できない');
+select throws_ok($$select cl_segment_counts(null)$$, '42501', null, '架電担当は架電リストの区分表を見られない');
 update call_rules set value = '1' where key = 'lock_ttl_minutes';
 select is((select value from call_rules where key = 'lock_ttl_minutes'), '10'::jsonb, '架電担当は架電ルールを変更できない（RLS で 0 行更新）');
 select throws_ok($$insert into audit_logs(action) values ('fake')$$, '42501', null, '操作ログは直接書き込めない');
@@ -262,6 +263,10 @@ select is(dm_sms_inbound('testkey_abcdefghijklmnopqrstu', (select phone from sms
 select is(dm_sms_inbound('testkey_abcdefghijklmnopqrstu', (select phone from sms_ph order by rid desc limit 1), '停止'), 'opt_out', '「停止」の返信で配信停止になる');
 reset role;
 select ok(exists(select 1 from dm_optouts o where o.phone_hash = phone_hash((select phone from sms_ph order by rid desc limit 1))), '配信停止は電話番号で記録される');
+
+select pg_temp.login('pm@example.test');
+select ok(jsonb_array_length(cl_segment_counts('大阪府')) > 0, 'PM は区分表（雇用形態×年齢）を見られる');
+reset role;
 
 select * from finish();
 rollback;
