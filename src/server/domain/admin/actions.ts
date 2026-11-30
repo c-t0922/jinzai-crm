@@ -264,15 +264,21 @@ export async function countBulkGrant(source: string, pref?: string): Promise<R<n
 }
 
 /** 一括許諾：根拠（同意取得方法）必須。件数を確認させてから実行し、監査ログに残る */
-export async function bulkGrantConsent(input: z.input<typeof bulkSchema>): Promise<R<number>> {
+/**
+ * 利用許諾の一括登録（1 回あたり最大 5,000 件）。大量件数は画面側で 0 件になるまで繰り返し呼ぶ。
+ * 1 回目（first）だけ、確認した件数から変わっていないかを検証する。
+ */
+export async function bulkGrantConsent(input: z.input<typeof bulkSchema> & { first?: boolean }): Promise<R<number>> {
   try {
     await authorize("consent.bulk");
     const p = bulkSchema.parse(input);
     const supabase = await createSupabaseServer();
     const filter = bulkFilter(p);
-    const { data: cnt } = await supabase.rpc("contacts_count", { p: { filter } });
-    if (Number(cnt) !== p.confirmCount) throw new AppError("VALIDATION", "対象件数が変わりました。もう一度件数を確認してください");
-    const { data, error } = await supabase.rpc("consent_bulk_grant", { p_filter: filter, p_basis: p.basis, p_terms: p.terms, p_note: p.note ?? null });
+    if (input.first !== false) {
+      const { data: cnt } = await supabase.rpc("contacts_count", { p: { filter } });
+      if (Number(cnt) !== p.confirmCount) throw new AppError("VALIDATION", "対象件数が変わりました。もう一度件数を確認してください");
+    }
+    const { data, error } = await supabase.rpc("consent_bulk_grant", { p_filter: filter, p_basis: p.basis, p_terms: p.terms, p_note: p.note ?? null, p_limit: 5000 });
     if (error) throw new Error(error.message);
     revalidatePath("/admin/consents");
     return { ok: true, data: data as number };

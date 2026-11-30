@@ -20,7 +20,8 @@ export default async function ConsentsPage() {
   const supabase = await createSupabaseServer();
   const one = <T,>(v: T | T[] | null) => (Array.isArray(v) ? v[0] : v);
   const [counts, supp, suppCount, history] = await Promise.all([
-    Promise.all(STATUSES.map((s) => supabase.from("contacts").select("id", { count: "exact", head: true }).eq("consent_status", s).is("deleted_at", null))),
+    // 24 万件規模では select の count: exact がタイムアウトするため、件数用の RPC を使う
+    Promise.all(STATUSES.map((s) => supabase.rpc("contacts_count", { p: { filter: { op: "and", rules: [{ field: "consent_status", operator: "eq", value: s }] } } }))),
     supabase.from("suppression_list").select("id, reason, note, registered_at, contact_id, contacts(full_name), registered_by_user:users!suppression_list_registered_by_fkey(name)").is("released_at", null).order("registered_at", { ascending: false }).limit(50),
     supabase.from("suppression_list").select("id", { count: "exact", head: true }).is("released_at", null),
     supabase.from("consents").select("id, status, basis, obtained_at, contact_id, contacts(full_name), recorder:users!consents_recorded_by_fkey(name)").order("created_at", { ascending: false }).limit(30),
@@ -34,7 +35,7 @@ export default async function ConsentsPage() {
           {STATUSES.map((s, i) => (
             <Link key={s} href={`/contacts?consent=${s}`} className="rounded-lg border border-border bg-white p-4 hover:border-accent-blue/50">
               <ConsentBadge status={s} />
-              <p className="tabular mt-2 text-2xl font-semibold">{fmtNum(counts[i].count)}</p>
+              <p className="tabular mt-2 text-2xl font-semibold">{fmtNum(counts[i].error ? null : Number(counts[i].data))}</p>
             </Link>
           ))}
           <div className="rounded-lg border border-border bg-white p-4">

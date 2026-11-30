@@ -204,7 +204,7 @@ export function CsvImport() {
             {blocked.length ? (
               <p className="flex items-start gap-2 rounded-md bg-amber-50 p-3 text-xs text-amber-900">
                 <Ban className="mt-0.5 size-4 shrink-0" aria-hidden />
-                <span>次の列は住宅ローン・借入・資産等に関わるため取り込みません：{blocked.join("、")}</span>
+                <span>次の列は信用情報・住宅ローン審査・資産等に関わるため取り込みません：{blocked.join("、")}</span>
               </p>
             ) : null}
             <Field label="kintone アプリ（取り込み元の識別名・番号）" htmlFor="app-id" hint="同じアプリ名で再取り込みすると、レコード番号で照合して更新します（二重登録しません）。">
@@ -295,7 +295,7 @@ export function CsvImport() {
             ) : null}
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} disabled={running} />
-              <span>このファイルは人材事業での利用目的に沿って取り込めるデータであり、住宅ローン審査・借入・資産情報の列を含めていないことを確認しました。</span>
+              <span>このファイルは人材事業での利用目的に沿って取り込めるデータであり、信用情報（CIC・JICC 等）・住宅ローン審査・資産情報の列を含めていないことを確認しました（年収・借入額は本人申告を帯でのみ保存）。</span>
             </label>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="accent" onClick={run} disabled={!ready} data-testid="import-run">

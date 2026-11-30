@@ -204,7 +204,7 @@ export function KintoneImport() {
         {info.blocked.length ? (
           <p className="flex items-start gap-2 rounded-md bg-amber-50 p-3 text-xs text-amber-900">
             <Ban className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <span>次のフィールドは住宅ローン・借入・資産等に関わるため、kintone から読み取りもしません：{info.blocked.join("、")}</span>
+            <span>次のフィールドは信用情報・住宅ローン審査・資産等に関わるため、kintone から読み取りもしません：{info.blocked.join("、")}</span>
           </p>
         ) : null}
       </section>
@@ -304,7 +304,7 @@ export function KintoneImport() {
         <h2 className="text-sm font-semibold">5. 取り込み</h2>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} disabled={running || !preview} />
-          <span>このアプリのデータは人材事業での利用目的に沿って取り込めるものであり、住宅ローン審査・借入・資産情報のフィールドを対応付けていないことを確認しました。</span>
+          <span>このアプリのデータは人材事業での利用目的に沿って取り込めるものであり、信用情報（CIC・JICC 等）・住宅ローン審査・資産情報のフィールドを対応付けていないことを確認しました（年収・借入額は本人申告を帯でのみ保存）。</span>
         </label>
         <p className="text-xs text-slate-500">取り込み中はこの画面を開いたままにしてください（25 万件で 20〜40 分ほど）。閉じたり止まったりしても「続きから再開」できます。</p>
         <div className="flex flex-wrap items-center gap-2">
