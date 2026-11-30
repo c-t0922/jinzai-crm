@@ -90,3 +90,4 @@ P4-01 LP Webhook／P4-02 新規反響自動割当・通知・初回架電時間�
 | P1-QA-03 | 一部 | k6 の代わりに `scripts/perf-search.ts` で DB 検索の P95 を確認（25 万件：電話番号の部分一致 0.67 秒、その他 0.1 秒未満）。同時 50 ユーザーの負荷試験はステージング構築後 |
 | P1-QA-04 | 完了 | PC・1366×768・スマホ幅で確認 |
 | P1-OPS-01 | 完了 | [14_operations.md](14_operations.md) |
+| P2-KTN-01 | 完了 | kintone REST API 取り込み（読み取り専用・GET のみ・500 件ずつ・途中再開）。[16_kintone_api_import.md](16_kintone_api_import.md) |

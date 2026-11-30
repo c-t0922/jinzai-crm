@@ -38,7 +38,7 @@ export default async function SegmentsPage({ searchParams }: { searchParams: Pro
 
         {all.n === 0 ? (
           <Card><CardContent className="py-10 text-center text-sm text-slate-500" data-testid="segments-empty">
-            対象の顧客がいません。<Link href="/admin/import" className="text-accent-blue hover:underline">顧客CSV取り込み</Link>で取り込むと、ここに集計が表示されます。
+            対象の顧客がいません。<Link href="/admin/import" className="text-accent-blue hover:underline">顧客取り込み</Link>で取り込むと、ここに集計が表示されます。
           </CardContent></Card>
         ) : (
           <>
