@@ -59,6 +59,7 @@ const rowSchema = z.object({
   gender: z.enum(["male", "female", "other"]).nullable(),
   birthDate: z.iso.date().nullable(),
   birthYear: z.number().int().min(1900).max(2100).nullable(),
+  incomeBand: z.enum(["u100", "100", "200", "300", "400", "500plus"]).nullable().default(null),
 });
 const errSchema = z.object({ recordId: str(64), code: z.string().max(40), message: str(100) });
 const batchSchema = z.object({

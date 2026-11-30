@@ -9,6 +9,7 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { fmtNum } from "@/lib/format";
 import { RESULT_LABEL } from "@/components/status";
+import { INCOME_BANDS, PREFS } from "@/lib/import/normalize";
 import { createList, previewList, type FilterNode, type Preview } from "@/server/domain/call-lists/actions";
 
 type Rule = { field: string; operator: string; value: unknown };
@@ -16,9 +17,12 @@ type Group = { op: "and" | "or"; rules: (Rule | Group)[] };
 const isGroup = (r: Rule | Group): r is Group => "rules" in r;
 
 /** 指示書 09 の絞り込み条件。住宅ローン・借入・資産などの項目は存在しない（ターゲティング禁止） */
-const FIELDS: Record<string, { label: string; ops: { op: string; label: string }[]; input: "date2" | "multi" | "number" | "days" | "none"; options?: [string, string][] }> = {
+const FIELDS: Record<string, { label: string; ops: { op: string; label: string }[]; input: "date2" | "multi" | "number" | "days" | "none"; options?: [string, string][]; unit?: string }> = {
   first_inquiry_at: { label: "問い合わせ時期", ops: [{ op: "between", label: "期間内" }], input: "date2" },
-  area_pref: { label: "居住エリア（都道府県）", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: ["東京都", "神奈川県", "埼玉県", "千葉県", "大阪府", "愛知県", "福岡県", "兵庫県", "北海道", "静岡県"].map((x) => [x, x]) },
+  area_pref: { label: "居住エリア（都道府県）", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: PREFS.map((x) => [x, x]) },
+  gender: { label: "性別", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: [["male", "男性"], ["female", "女性"], ["other", "その他"], ["unknown", "不明"]] },
+  age: { label: "年齢（概算）", ops: [{ op: "gte", label: "以上" }, { op: "lte", label: "以下" }, { op: "is_null", label: "不明" }], input: "number", unit: "歳" },
+  income_band: { label: "年収（本人申告の帯）", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: [...Object.entries(INCOME_BANDS), ["unknown", "不明"]] },
   primary_source: { label: "流入元", ops: [{ op: "in", label: "いずれか" }], input: "multi", options: [["kintone", "kintone（住宅）"], ["lp", "人材LP"], ["manual", "手動登録"]] },
   call_count: { label: "過去の架電回数", ops: [{ op: "eq", label: "＝" }, { op: "gte", label: "以上" }, { op: "lte", label: "以下" }], input: "number" },
   last_called_at: { label: "最終架電日時", ops: [{ op: "older_than_days", label: "N日以上前（未架電含む）" }, { op: "within_days", label: "N日以内" }, { op: "is_null", label: "架電なし" }], input: "days" },
@@ -46,7 +50,7 @@ function RuleRow({ rule, onChange, onRemove }: { rule: Rule; onChange: (r: Rule)
       </Select>
       <div className="min-w-48 flex-1">
         {f.input === "multi" ? (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex max-h-40 flex-wrap gap-1 overflow-y-auto">
             {f.options!.map(([v, l]) => {
               const on = values.includes(v);
               return (
@@ -64,10 +68,10 @@ function RuleRow({ rule, onChange, onRemove }: { rule: Rule; onChange: (r: Rule)
             <span className="text-xs text-slate-400">〜</span>
             <Input type="date" aria-label="終了日" value={(rule.value as string[])?.[1] ?? ""} onChange={(e) => onChange({ ...rule, value: [(rule.value as string[])?.[0] ?? "", e.target.value] })} />
           </div>
-        ) : f.input === "number" || (f.input === "days" && rule.operator !== "is_null") ? (
+        ) : (f.input === "number" || f.input === "days") && rule.operator !== "is_null" ? (
           <div className="flex items-center gap-1">
             <Input type="number" min={0} className="w-28" aria-label="値" value={String(rule.value ?? "")} onChange={(e) => onChange({ ...rule, value: e.target.value })} />
-            <span className="text-xs text-slate-500">{f.input === "days" ? "日" : "回"}</span>
+            <span className="text-xs text-slate-500">{f.unit ?? (f.input === "days" ? "日" : "回")}</span>
           </div>
         ) : null}
       </div>

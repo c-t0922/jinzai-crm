@@ -53,14 +53,13 @@ export function KintoneImport() {
       saved = JSON.parse(localStorage.getItem(`${STORE_KEY}:${r.data.appId}`) ?? "null") as KMap | null;
     } catch { /* 保存なし */ }
     const codes = new Set(r.data.fields.map((f) => f.code));
-    if (saved && Object.values(saved).every((c) => !c || codes.has(c))) setMap(saved);
-    else {
-      const g = guessMapping(r.data.fields.map((f) => f.label));
-      const m: KMap = {};
-      for (const [k, i] of Object.entries(g) as [TargetField, number][]) m[k] = r.data.fields[i].code;
-      if (!m.recordId) m.recordId = r.data.fields.find((f) => f.type === "RECORD_NUMBER")?.code ?? "$id";
-      setMap(m);
-    }
+    // 推測した対応付けに、保存済みの対応付けを上書きする（後から追加した項目＝年収なども自動で埋まる）
+    const g = guessMapping(r.data.fields.map((f) => f.label));
+    const m: KMap = {};
+    for (const [k, i] of Object.entries(g) as [TargetField, number][]) m[k] = r.data.fields[i].code;
+    if (!m.recordId) m.recordId = r.data.fields.find((f) => f.type === "RECORD_NUMBER")?.code ?? "$id";
+    if (saved && Object.values(saved).every((c) => !c || codes.has(c))) Object.assign(m, saved);
+    setMap(m);
   }
 
   /** 対応付けの変更：試し変換と確認をやり直し、フィールドコードだけをこのブラウザに保存 */
