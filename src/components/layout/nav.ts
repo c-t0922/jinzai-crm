@@ -3,12 +3,15 @@ import type { Permission } from "@/lib/permissions";
 export type NavItem = { href: string; label: string; icon: string; perm: Permission; phase?: number };
 export type NavGroup = { label: string; items: NavItem[] };
 
-/** サイドバー構成（指示書 04）。phase が 1 より大きいものは「準備中」表示 */
+/**
+ * サイドバー構成（指示書 04）。phase が 1 より大きいものは「準備中」グループにまとめて畳む
+ * （毎日使うメニューを上に、使わないものを目に入れない）。
+ */
 export const NAV: NavGroup[] = [
   {
     label: "メイン",
     items: [
-      { href: "/dashboard", label: "ダッシュボード", icon: "LayoutDashboard", perm: "dashboard.view" },
+      { href: "/dashboard", label: "ホーム", icon: "LayoutDashboard", perm: "dashboard.view" },
       { href: "/call-center", label: "架電センター", icon: "PhoneCall", perm: "callcenter.use" },
       { href: "/contacts", label: "顧客一覧", icon: "Users", perm: "contacts.view" },
       { href: "/call-lists", label: "架電リスト管理", icon: "ListChecks", perm: "calllists.manage" },
@@ -55,4 +58,14 @@ export const NAV: NavGroup[] = [
       { href: "/admin/audit-logs", label: "操作ログ", icon: "ScrollText", perm: "admin.audit" },
     ],
   },
+];
+
+/** スマートフォン下部のタブ（権限で絞り、先頭から最大 4 つ＋「メニュー」） */
+export const MOBILE_TABS: NavItem[] = [
+  { href: "/dashboard", label: "ホーム", icon: "LayoutDashboard", perm: "dashboard.view" },
+  { href: "/call-center", label: "架電", icon: "PhoneCall", perm: "callcenter.use" },
+  { href: "/contacts", label: "顧客", icon: "Users", perm: "contacts.view" },
+  { href: "/appointments", label: "アポ", icon: "CalendarCheck", perm: "appointments.view" },
+  { href: "/analytics/members", label: "担当者別", icon: "Trophy", perm: "analytics.view" },
+  { href: "/analytics/sales", label: "分析", icon: "LineChart", perm: "analytics.view" },
 ];

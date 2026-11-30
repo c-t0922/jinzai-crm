@@ -8,7 +8,7 @@ const TONES = {
   emerald: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   rose: "bg-rose-50 text-rose-700 ring-rose-200",
   violet: "bg-violet-50 text-violet-700 ring-violet-200",
-  navy: "bg-[#1E3A8A] text-white ring-[#1E3A8A]",
+  navy: "bg-primary text-white ring-primary",
 } as const;
 export type Tone = keyof typeof TONES;
 

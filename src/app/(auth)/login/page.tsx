@@ -25,7 +25,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <p className="text-xs text-slate-500">IEGAO 人材事業</p>
           </div>
         </div>
-        <div className="rounded-lg border border-border bg-white p-6">
+        <div className="rounded-xl border border-border bg-white shadow-card p-6">
           <h1 className="mb-4 text-lg font-semibold">ログイン</h1>
           {sp.reason === "timeout" ? (
             <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">一定時間操作がなかったため、自動でログアウトしました。</p>

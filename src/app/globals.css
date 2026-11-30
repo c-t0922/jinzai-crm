@@ -1,29 +1,66 @@
 @import "tailwindcss";
 
-/* デザイントークン（白基調・ネイビー/ブルーのアクセント） */
+/*
+ * デザイントークン（白基調・ネイビー/ブルーのアクセント）
+ * 色・角丸・影・動きはここに集約し、コンポーネントでは直接の色コードを使わない。
+ * ステータス色（docs/03 §4）：未着手=slate／不通=amber／進行=blue／成功=emerald／停止=rose／確認=violet
+ */
 :root {
   --background: #ffffff;
   --foreground: #0f172a;
-  --surface: #f8fafc;
-  --border: #e2e8f0;
-  --primary: #1e3a8a;
+  --surface: #f5f6f8;
+  --surface-2: #eef1f5;
+  --border: #e3e7ee;
+  --border-strong: #cfd6e1;
+  --primary: #1b2f6b;
   --primary-foreground: #ffffff;
   --accent-blue: #2563eb;
   --ring: #2563eb;
   --muted: #64748b;
+  --success: #059669;
+  --warning: #b45309;
+  --danger: #e11d48;
+  --nav: #101c3f;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 1px rgb(16 24 40 / 0.02);
+  --shadow-raised: 0 8px 24px -8px rgb(16 24 40 / 0.18), 0 2px 6px -2px rgb(16 24 40 / 0.08);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-accent-blue: var(--accent-blue);
   --color-ring: var(--ring);
   --color-muted: var(--muted);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-nav: var(--nav);
+  --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
   --font-sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --animate-pop: pop 420ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
+  --animate-rise: rise 220ms ease-out both;
+  --animate-glow: glow 1.6s ease-out 1;
+}
+
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes glow {
+  0% { box-shadow: 0 0 0 0 rgb(5 150 105 / 0.45); }
+  100% { box-shadow: 0 0 0 14px rgb(5 150 105 / 0); }
 }
 
 html {
@@ -37,6 +74,7 @@ body {
   font-size: 14px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .tabular {
@@ -50,4 +88,17 @@ body {
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
+}
+
+/* スマートフォンの下部メニューと iPhone のホームバーに重ならないための余白 */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
 }

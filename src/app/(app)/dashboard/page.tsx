@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { PhoneCall } from "lucide-react";
 import { requireUser } from "@/server/auth/session";
-import { getKpi, kpiFilterFromParams, kpiQueryString, PRESET_LABEL } from "@/server/domain/kpi/query";
+import { getKpi, getKpiOptions, kpiFilterFromParams, kpiQueryString, PRESET_LABEL } from "@/server/domain/kpi/query";
+import { getHomeSummary } from "@/server/domain/home/query";
+import { TodayBoard } from "@/features/home/today-board";
+import { AutoRefresh } from "@/features/home/auto-refresh";
 import { PageBody, PageHeader } from "@/components/layout/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -12,9 +14,8 @@ import { StatTile } from "@/features/kpi/stat-tile";
 import { HourChart, ResultBars, TrendChart } from "@/features/kpi/charts";
 import { KpiFilterBar, PerfTable, scopeLabel, viewOf } from "@/features/kpi/kpi-shell";
 import { fmtDuration, fmtNum, fmtPct, ratio } from "@/lib/format";
-import { can } from "@/lib/permissions";
 
-export const metadata: Metadata = { title: "ダッシュボード" };
+export const metadata: Metadata = { title: "ホーム" };
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
 
@@ -22,24 +23,57 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
   const me = await requireUser("dashboard.view");
   const filter = kpiFilterFromParams(await searchParams);
   const v = viewOf(me);
+  const today = new Date().toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo", month: "long", day: "numeric", weekday: "short" });
   return (
     <>
       <PageHeader
-        title="ダッシュボード"
-        description={`${PRESET_LABEL[filter.preset]}（${filter.from.replaceAll("-", "/")}${filter.from !== filter.to ? ` 〜 ${filter.to.replaceAll("-", "/")}` : ""}）`}
-        actions={can(me.roles, "callcenter.use") ? (
-          <Link href="/call-center" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-primary/90">
-            <PhoneCall className="size-4" /> 架電センターへ
-          </Link>
-        ) : undefined}
+        title="ホーム"
+        description={`${today}　${me.name} さん`}
+        actions={<AutoRefresh at={new Date().toISOString()} />}
       />
-      <PageBody className="space-y-4">
-        <KpiFilterBar me={me} filter={filter} />
-        <Suspense key={kpiQueryString(filter)} fallback={<DashSkeleton />}>
-          <DashboardBody me={me} filter={filter} view={v} />
+      <PageBody className="space-y-6">
+        {filter.userId || filter.teamId ? <ScopeChip filter={filter} /> : null}
+        <Suspense key={`home-${filter.userId ?? ""}-${filter.teamId ?? ""}`} fallback={<HomeSkeleton />}>
+          <HomeSection me={me} userId={filter.userId} teamId={filter.teamId} />
         </Suspense>
+
+        <section id="detail" aria-labelledby="detail-h" className="scroll-mt-4 space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border pt-5">
+            <h2 id="detail-h" className="text-base font-semibold">詳細分析</h2>
+            <p className="text-xs text-slate-500">{PRESET_LABEL[filter.preset]}（{filter.from.replaceAll("-", "/")}{filter.from !== filter.to ? ` 〜 ${filter.to.replaceAll("-", "/")}` : ""}）・期間や担当者で絞り込めます</p>
+          </div>
+          <KpiFilterBar me={me} filter={filter} />
+          <Suspense key={kpiQueryString(filter)} fallback={<DashSkeleton />}>
+            <DashboardBody me={me} filter={filter} view={v} />
+          </Suspense>
+        </section>
       </PageBody>
     </>
+  );
+}
+
+async function HomeSection({ me, userId, teamId }: { me: Awaited<ReturnType<typeof requireUser>>; userId?: string; teamId?: string }) {
+  const s = await getHomeSummary({ userId, teamId });
+  return <TodayBoard me={me} s={s} />;
+}
+
+async function ScopeChip({ filter }: { filter: ReturnType<typeof kpiFilterFromParams> }) {
+  const o = await getKpiOptions();
+  const name = filter.userId ? o.users.find((u) => u.id === filter.userId)?.name : o.teams.find((t) => t.id === filter.teamId)?.name;
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="rounded-full bg-primary/10 px-3 py-1 font-medium text-primary">{name ?? "選択中"} の実績を表示中</span>
+      <Link href="/dashboard" className="inline-flex h-8 items-center rounded-full border border-border bg-white px-3 text-xs text-slate-600 hover:bg-slate-50">全体に戻る</Link>
+    </p>
+  );
+}
+
+function HomeSkeleton() {
+  return (
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-3" aria-busy="true" aria-label="読み込み中">
+      <Skeleton className="h-64 xl:col-span-2" />
+      <Skeleton className="h-64" />
+    </div>
   );
 }
 

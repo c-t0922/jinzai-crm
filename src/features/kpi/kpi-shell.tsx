@@ -38,7 +38,23 @@ export function PerfTable({ rows, nameLabel, emptyText = "対象期間の実績�
   const sum = rows.reduce((a, r) => ({ calls: a.calls + r.calls, connects: a.connects + r.connects, appointments: a.appointments + r.appointments }), { calls: 0, connects: 0, appointments: 0 });
   return (
     <div className="overflow-x-auto">
-      <Table data-testid={testId}>
+      {/* スマートフォン：横スクロールせずに読める行表示 */}
+      <ul className="divide-y divide-border md:hidden">
+        {rows.map((r) => {
+          const body = (
+            <>
+              <span className="truncate text-[13px] font-medium">{r.name}</span>
+              <span className="tabular flex flex-wrap gap-x-3 text-xs text-slate-500">
+                <span>架電 <b className="text-slate-900">{fmtNum(r.calls)}</b></span>
+                <span>接続 <b className="text-slate-900">{fmtNum(r.connects)}</b>（{fmtPct(ratio(r.connects, r.calls))}）</span>
+                <span>アポ <b className="text-emerald-700">{fmtNum(r.appointments)}</b>（{fmtPct(ratio(r.appointments, r.connects))}）</span>
+              </span>
+            </>
+          );
+          return <li key={r.key}>{r.href ? <Link href={r.href} className="flex flex-col gap-0.5 px-4 py-2.5 active:bg-slate-50">{body}</Link> : <div className="flex flex-col gap-0.5 px-4 py-2.5">{body}</div>}</li>;
+        })}
+      </ul>
+      <Table data-testid={testId} className="hidden md:table">
         <THead>
           <TR>
             <TH>{nameLabel}</TH>

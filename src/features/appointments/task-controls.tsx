@@ -23,7 +23,7 @@ export function NewTaskForm() {
   const [due, setDue] = useState("");
   const [pending, start] = useTransition();
   return (
-    <form className="flex flex-wrap gap-2 rounded-lg border border-border bg-white p-3" onSubmit={(e) => {
+    <form className="flex flex-wrap gap-2 rounded-xl border border-border bg-white shadow-card p-3" onSubmit={(e) => {
       e.preventDefault();
       start(async () => {
         const r = await createTask({ title, dueAt: fromLocalInput(due) });

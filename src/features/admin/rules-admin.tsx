@@ -41,6 +41,8 @@ export function RulesForm({ rules, editable }: { rules: Record<string, unknown>;
   const ch = rules.calling_hours as { start: string; end: string; days: number[]; enforce: boolean };
   const [hours, setHours] = useState(ch);
   const [prio, setPrio] = useState(rules.assignment_priority as string[]);
+  const [memoText, setMemoText] = useState(((rules.memo_templates as string[] | undefined) ?? []).join("\n"));
+  const memoList = memoText.split("\n").map((x) => x.trim()).filter(Boolean);
   const nums = ["max_no_answer_attempts", "lock_ttl_minutes", "export_max_rows", "auto_logout_minutes"] as const;
   const [vals, setVals] = useState<Record<string, string>>(Object.fromEntries(nums.map((k) => [k, String(rules[k] ?? "")])));
   const NUM_META: Record<(typeof nums)[number], [string, string, string]> = {
@@ -51,7 +53,7 @@ export function RulesForm({ rules, editable }: { rules: Record<string, unknown>;
   };
   const dis = !editable || pending;
   return (
-    <div className="rounded-lg border border-border bg-white">
+    <div className="rounded-xl border border-border bg-white shadow-card">
       <Row title="架電可能時間帯" desc="時間外はサーバー側で発信をブロックします（仮仕様：月〜土 10〜20時）">
         <div className="flex flex-wrap items-center gap-2">
           <Input type="time" aria-label="開始時刻" className="w-28" value={hours.start} disabled={!editable} onChange={(e) => setHours({ ...hours, start: e.target.value })} />
@@ -86,6 +88,17 @@ export function RulesForm({ rules, editable }: { rules: Record<string, unknown>;
         </ol>
         {editable ? <Button size="sm" variant="outline" className="mt-2" disabled={dis} onClick={() => save("assignment_priority", prio)}>保存</Button> : null}
       </Row>
+      <Row title="架電メモの定型文" desc="架電センターのメモ欄にワンタップで入れられる言葉（1行に1つ・最大12個・各30文字まで）">
+        <textarea
+          aria-label="架電メモの定型文"
+          className="min-h-28 w-full max-w-md rounded-md border border-border bg-white px-3 py-2 text-sm disabled:bg-slate-50"
+          value={memoText}
+          disabled={!editable}
+          onChange={(e) => setMemoText(e.target.value)}
+        />
+        {editable ? <Button size="sm" variant="outline" className="mt-2" disabled={dis || memoList.length > 12} onClick={() => save("memo_templates", memoList)}>保存</Button> : null}
+        {memoList.length > 12 ? <p className="mt-1 text-xs text-rose-600">12 個までにしてください</p> : null}
+      </Row>
       {nums.map((k) => (
         <Row key={k} title={NUM_META[k][0]} desc={NUM_META[k][1]}>
           <div className="flex items-center gap-2">
@@ -110,7 +123,7 @@ const ACTION_LABEL: Record<string, string> = { recall: "再架電を予約", app
 
 export function MastersTable({ masters, editable }: { masters: Master[]; editable: boolean }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-white">
+    <div className="overflow-x-auto rounded-xl border border-border bg-white shadow-card">
       <Table>
         <THead><TR><TH>表示名</TH><TH>コード</TH><TH>接続扱い</TH><TH>自動処理</TH><TH>必須項目</TH><TH>キー</TH><TH>順序</TH><TH>使用</TH>{editable ? <TH><span className="sr-only">保存</span></TH> : null}</TR></THead>
         <TBody>{masters.map((m) => <MasterRow key={m.code} m={m} editable={editable} />)}</TBody>

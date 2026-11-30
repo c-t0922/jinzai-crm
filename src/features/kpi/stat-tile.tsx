@@ -37,7 +37,7 @@ export function StatTile({ label, value, sub, prev, current, goal, href, testId 
       ) : null}
     </>
   );
-  const cls = "block rounded-lg border border-border bg-white p-4";
+  const cls = "block rounded-xl border border-border bg-white p-4 shadow-card";
   return href ? (
     <Link href={href} data-testid={testId} className={cn(cls, "transition-colors hover:border-accent-blue/50 hover:bg-blue-50/30 focus-visible:outline-2 focus-visible:outline-accent-blue")}>{body}</Link>
   ) : (

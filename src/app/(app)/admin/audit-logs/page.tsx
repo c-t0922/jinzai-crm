@@ -87,7 +87,7 @@ export default async function AuditLogsPage({ searchParams }: { searchParams: Pr
           </form>
         ) : null}
         {!rows.length ? <EmptyState title="記録はありません" /> : (
-          <div className="overflow-x-auto rounded-lg border border-border bg-white">
+          <div className="overflow-x-auto rounded-xl border border-border bg-white shadow-card">
             <Table>
               <THead><TR>{heads.map((h) => <TH key={h}>{h}</TH>)}</TR></THead>
               <TBody>

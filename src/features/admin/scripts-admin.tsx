@@ -40,7 +40,7 @@ export function ScriptsAdmin({ scripts }: { scripts: Script[] }) {
           ))}
         </ul>
       </div>
-      <form className="space-y-3 rounded-lg border border-border bg-white p-4" onSubmit={(e) => {
+      <form className="space-y-3 rounded-xl border border-border bg-white shadow-card p-4" onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
           const r = await saveScript({ id: sel === "new" ? undefined : sel, title, body, active });

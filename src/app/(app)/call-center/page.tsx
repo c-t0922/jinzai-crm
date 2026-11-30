@@ -15,9 +15,11 @@ export default async function CallCenterPage({ searchParams }: { searchParams: P
     supabase.from("call_result_masters").select("*").eq("active", true).neq("code", "not_called").order("sort_order"),
     supabase.from("scripts").select("id,title,body").eq("active", true).order("created_at"),
     supabase.from("user_roles").select("user_id, users!inner(id,name,status)").eq("role", "career_advisor"),
-    supabase.from("call_rules").select("value").eq("key", "calling_hours").maybeSingle(),
+    supabase.from("call_rules").select("key, value").in("key", ["calling_hours", "memo_templates"]),
   ]);
   const cti = getCtiProvider();
+  const rule = (k: string) => (hours.data ?? []).find((r) => r.key === k)?.value;
+  const memo = rule("memo_templates");
   const advisorList = (advisors.data ?? [])
     .map((r) => (Array.isArray(r.users) ? r.users[0] : r.users) as { id: string; name: string; status: string })
     .filter((u) => u?.status === "active")
@@ -30,7 +32,8 @@ export default async function CallCenterPage({ searchParams }: { searchParams: P
       advisors={advisorList}
       ctiMode={cti.name}
       isDemo={cti.isDemo}
-      callingHours={hours.data?.value as { enforce: boolean; days: number[]; start: string; end: string } | undefined}
+      callingHours={rule("calling_hours") as { enforce: boolean; days: number[]; start: string; end: string } | undefined}
+      memoTemplates={Array.isArray(memo) ? memo.filter((x): x is string => typeof x === "string").slice(0, 12) : []}
       initialContactId={sp.contact}
       userName={me.name}
     />

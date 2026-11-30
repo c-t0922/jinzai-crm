@@ -10,7 +10,7 @@ export function AuthShell({ title, children, footer }: { title: string; children
             <p className="text-xs text-slate-500">IEGAO 人材事業</p>
           </div>
         </div>
-        <div className="rounded-lg border border-border bg-white p-6">
+        <div className="rounded-xl border border-border bg-white shadow-card p-6">
           <h1 className="mb-4 text-lg font-semibold">{title}</h1>
           {children}
         </div>
