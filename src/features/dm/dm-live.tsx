@@ -1,13 +1,13 @@
 "use client";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { PhoneCall, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EmptyState } from "@/components/states";
 import { fmtDateTime, fmtNum } from "@/lib/format";
+import { createSupabaseBrowser } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 export type LiveRow = {
@@ -17,7 +17,9 @@ export type LiveRow = {
   activityAt: string; mine: boolean | null; assignee: string | null; calledAt: string | null;
 };
 
-const REFRESH_SEC = 10;
+// 自動更新はブラウザから DB の dm_live を直接呼ぶ（権限は DB 側の関数で確認）。
+// 画面ごと作り直すとサーバー（Cloudflare 無料プランの CPU 上限）に負荷がかかり、配信中に全画面がエラーになったため（12/01）
+const REFRESH_SEC = 15;
 const keyOf = (r: LiveRow) => `${r.id}:${r.activityAt}:${r.response}`;
 const ago = (iso: string, now: number) => {
   const m = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000));
@@ -31,12 +33,17 @@ function Status({ r }: { r: LiveRow }) {
 }
 
 /**
- * DM の反応のリアルタイム一覧（P2-DM-10）。表示中は 10 秒ごとに再取得し、新しく来た行を色付けして
+ * DM の反応のリアルタイム一覧（P2-DM-10）。表示中は 15 秒ごとに再取得し、新しく来た行を色付けして
  * タブのタイトルに件数を出す（別の作業中でも気づけるように）。発信は架電センターで人が行う。
  */
-export function DmLive({ rows, hours, at }: { rows: LiveRow[]; hours: number; at: string }) {
-  const router = useRouter();
+export function DmLive({ rows: initialRows, hours, at: initialAt }: { rows: LiveRow[]; hours: number; at: string }) {
   const [pending, start] = useTransition();
+  const [{ rows, at }, setData] = useState({ rows: initialRows, at: initialAt });
+  const [loadError, setLoadError] = useState(false);
+  const busy = useRef(false);
+  // 期間の切り替えなどでサーバーから新しい一覧が来たら置き換える
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- サーバーから届いた一覧との同期
+  useEffect(() => { setData({ rows: initialRows, at: initialAt }); }, [initialRows, initialAt]);
   const seen = useRef<Set<string> | null>(null);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [now, setNow] = useState(() => new Date(at).getTime());
@@ -50,7 +57,6 @@ export function DmLive({ rows, hours, at }: { rows: LiveRow[]; hours: number; at
     } else {
       const added = keys.filter((k) => !seen.current!.has(k));
       added.forEach((k) => seen.current!.add(k));
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- サーバーから届いた新しい行を記録する（外部データとの同期）
       if (added.length) setFresh((prev) => new Set([...prev, ...added]));
     }
     setNow(new Date(at).getTime());
@@ -62,12 +68,27 @@ export function DmLive({ rows, hours, at }: { rows: LiveRow[]; hours: number; at
   }, [fresh]);
   useEffect(() => () => { if (baseTitle.current) document.title = baseTitle.current; }, []);
 
+  const reload = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const { data, error } = await createSupabaseBrowser().rpc("dm_live", { p_hours: hours });
+      if (error) { setLoadError(true); return; }
+      setLoadError(false);
+      setData({ rows: (data ?? []) as LiveRow[], at: new Date().toISOString() });
+    } catch {
+      setLoadError(true);
+    } finally {
+      busy.current = false;
+    }
+  }, [hours]);
+
   useEffect(() => {
-    const refresh = () => { if (document.visibilityState === "visible") start(() => router.refresh()); };
+    const refresh = () => { if (document.visibilityState === "visible") void reload(); };
     const t = setInterval(refresh, REFRESH_SEC * 1000);
     document.addEventListener("visibilitychange", refresh);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", refresh); };
-  }, [router]);
+  }, [reload]);
 
   const notCalled = rows.filter((r) => !r.calledAt).length;
   return (
@@ -80,7 +101,8 @@ export function DmLive({ rows, hours, at }: { rows: LiveRow[]; hours: number; at
           ))}
         </div>
         {fresh.size ? <button type="button" className="text-xs text-accent-blue underline" onClick={() => setFresh(new Set())}>新着 {fresh.size} 件を確認済みにする</button> : null}
-        <button type="button" onClick={() => start(() => router.refresh())} className="ml-auto inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-white" aria-label="今すぐ更新">
+        {loadError ? <span className="text-xs text-rose-600" role="alert">更新できませんでした（自動でやり直します）</span> : null}
+        <button type="button" onClick={() => start(() => reload())} className="ml-auto inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-white" aria-label="今すぐ更新">
           <RefreshCw className={cn("size-3.5", pending && "animate-spin")} aria-hidden /> {REFRESH_SEC}秒ごとに自動更新
         </button>
       </div>
