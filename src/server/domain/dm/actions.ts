@@ -34,6 +34,8 @@ export async function previewDm(filter: FilterNode, ch: DmChannel = "email"): Pr
     await authorize("dm.manage");
     const supabase = await createSupabaseServer();
     const { data, error } = await supabase.rpc("dm_preview", { p_filter: ruleSchema.parse(filter), p_channel: channel.parse(ch) });
+    // 時間切れ（57014）：数えられないだけなので、絞り込みを案内する（配信の作成は別の処理でできる）
+    if (error?.code === "57014") throw new AppError("TIMEOUT", "対象が多く、数えきれませんでした。都道府県などで絞ってください");
     if (error) throw new Error(error.message);
     return { ok: true, data };
   } catch (e) {
