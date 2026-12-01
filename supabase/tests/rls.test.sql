@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(146);
+select plan(150);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -339,6 +339,18 @@ select ok(dm_mark_opened((select token from route_r)), '専用ページを開く
 select is((select u.email from assignments a join users u on u.id = a.user_id where a.contact_id = (select contact_id from route_r) and a.released_at is null),
   'caller02@example.test', '開いた人は配信の担当に割り当てられる');
 select is((select count(*)::int from assignments where contact_id = (select contact_id from route_r) and released_at is null), 1, '担当は 1 人だけ');
+
+grant select on route_r to authenticated;
+select pg_temp.login('caller02@example.test');
+select ok(exists(select 1 from jsonb_array_elements(dm_live(72)) x where x->>'contactId' = (select contact_id::text from route_r)), '担当の架電者は、自分に割り当てられた開封者をリアルタイム一覧で見られる');
+select pg_temp.login('caller01@example.test');
+select ok(not exists(select 1 from jsonb_array_elements(dm_live(72)) x where x->>'contactId' = (select contact_id::text from route_r)), 'ほかの架電者の担当の開封者は見えない');
+select pg_temp.login('admin@example.test');
+select ok(exists(select 1 from jsonb_array_elements(dm_live(72)) x where x->>'contactId' = (select contact_id::text from route_r)), '管理者は全員分を見られる');
+select pg_temp.logout();
+set local role anon;
+select throws_ok('select dm_live(72)', '42501', null, '匿名はリアルタイム一覧を見られない');
+reset role;
 
 select * from finish();
 rollback;
