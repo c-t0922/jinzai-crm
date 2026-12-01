@@ -32,3 +32,20 @@ export async function GET(request: NextRequest) {
 function go(path: string) {
   return new NextResponse(null, { status: 303, headers: { Location: path } });
 }
+
+/**
+ * 管理者が発行したリンク（/auth/open）のボタンから送られる。
+ * Chrome はアドレス欄に貼り付けた URL を先読みすることがあり、GET だけだと一度きりのリンクが
+ * 本人が開く前に使われてしまう（12/01 本番で発生）。POST は先読みされない。
+ */
+export async function POST(request: NextRequest) {
+  const form = await request.formData();
+  const tokenHash = String(form.get("token_hash") ?? "");
+  const type = String(form.get("type") ?? "") as EmailOtpType;
+  if (tokenHash && (type === "invite" || type === "recovery")) {
+    const supabase = await createSupabaseServer();
+    const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+    if (!error) return go("/set-password");
+  }
+  return go("/login?reason=link");
+}

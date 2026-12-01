@@ -39,6 +39,14 @@ async function siteOrigin() {
 }
 
 /**
+ * 本人に渡すリンク。ボタンを押したときだけ一度きりのトークンを使う入口（/auth/open）にする。
+ * Supabase の verify URL を直接渡すと、Chrome のアドレス欄の先読みなどで本人が開く前に使われてしまう。
+ */
+function openLink(origin: string, hashedToken: string, type: "invite" | "recovery") {
+  return `${origin}/auth/open?th=${encodeURIComponent(hashedToken)}&type=${type}`;
+}
+
+/**
  * 業務ユーザーを登録し、パスワード設定用の招待リンクを発行する。
  * Supabase 無料プランの標準メールは組織外に届かないため、リンクを管理者に返し、本人へ直接伝えてもらう。
  */
@@ -60,7 +68,7 @@ export async function createUser(input: z.input<typeof newUserSchema>): Promise<
       throw new Error(error.message);
     }
     revalidatePath("/admin/users");
-    return { ok: true, data: { id: data as string, link: invited.properties.action_link } };
+    return { ok: true, data: { id: data as string, link: openLink(await siteOrigin(), invited.properties.hashed_token, "invite") } };
   } catch (e) {
     return fail(e);
   }
@@ -78,8 +86,11 @@ export async function issuePasswordLink(userId: string): Promise<R<string>> {
     const { data, error } = await admin.auth.admin.generateLink({
       type: "recovery", email: u.email, options: { redirectTo: `${await siteOrigin()}/auth/callback` },
     });
-    if (error) throw new Error("link failed");
-    return { ok: true, data: data.properties.action_link };
+    if (error) {
+      console.error("[admin] password link failed", error.code ?? error.status);
+      throw new Error("link failed");
+    }
+    return { ok: true, data: openLink(await siteOrigin(), data.properties.hashed_token, "recovery") };
   } catch (e) {
     return fail(e);
   }
