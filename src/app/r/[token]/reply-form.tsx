@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarCheck2, Check, Clock, Loader2, LockKeyhole, Phone } from "lucide-react";
+import { CalendarCheck2, Check, Clock, Loader2, LockKeyhole, Phone, Video } from "lucide-react";
 import { Textarea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { CAREER_TIMING_LABEL, PREFERRED_TIME_LABEL } from "@/lib/dm-email";
@@ -9,7 +9,7 @@ import { bookSlot, markOpened, submitReply } from "./actions";
 
 export type Day = { date: string; slots: { at: string; ok: boolean; left?: number }[] };
 type View = {
-  test?: boolean; response: string | null; lastName: string | null; bookedSlot: string | null; careerTiming: string | null;
+  test?: boolean; response: string | null; lastName: string | null; bookedSlot: string | null; careerTiming: string | null; meetUrl?: string | null;
   expiresAt: string | null; expired: boolean; slots: Day[];
   senderName: string; senderContact: string; senderAddress: string;
 };
@@ -47,15 +47,15 @@ function Ornament({ children, dark }: { children: React.ReactNode; dark?: boolea
 
 /** お一人ずつの専用ページ（招待状風のご案内＋カレンダー予約） */
 /** お客様ご自身の Google カレンダーに予定を追加するリンク（30 分） */
-function googleCalendarUrl(at: string, sender: string) {
+function googleCalendarUrl(at: string, sender: string, meetUrl: string | null) {
   const f = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const s = new Date(at);
   const e = new Date(s.getTime() + 30 * 60_000);
   const q = new URLSearchParams({
     action: "TEMPLATE",
-    text: `${sender}からのお電話（お仕事のご相談）`,
+    text: `${sender}とのオンライン面談（Google Meet）`,
     dates: `${f(s)}/${f(e)}`,
-    details: "ご予約いただいた時間に、専任の担当者からお電話いたします。",
+    details: meetUrl ? `参加用のURL（Google Meet）：${meetUrl}` : "参加用のURL（Google Meet）は、ご案内と同じ宛先にお送りします。",
   });
   return `https://calendar.google.com/calendar/render?${q.toString()}`;
 }
@@ -68,6 +68,8 @@ export function ScoutPage({ token, initialMode, view }: { token: string; initial
   const [mode, setMode] = useState(initialMode);
   const [done, setDone] = useState<Done>(booked0 ? "booked" : null);
   const [bookedAt, setBookedAt] = useState<string | null>(booked0);
+  /** その予約で発行した Meet の URL（予約し直した直後は、新しい URL が届くまで出さない） */
+  const meetUrl = bookedAt && view.bookedSlot && new Date(bookedAt).getTime() === new Date(view.bookedSlot).getTime() ? (view.meetUrl ?? null) : null;
   const firstDay = view.slots.find((d) => d.slots.some((s) => s.ok))?.date ?? view.slots[0]?.date ?? null;
   const [day, setDay] = useState<string | null>(firstDay);
   const [slot, setSlot] = useState<string | null>(null);
@@ -188,8 +190,14 @@ export function ScoutPage({ token, initialMode, view }: { token: string; initial
                   <h2 className="mt-4 font-mincho text-xl font-semibold">ご予約を承りました</h2>
                   <p className="mt-4 font-mincho text-[26px] font-semibold tabular text-lp-ink">{fmtSlot(bookedAt)}</p>
                   <div className="mx-auto mt-4 h-px w-12 bg-lp-gold-line" aria-hidden />
-                  <p className="mt-4 text-sm leading-relaxed text-slate-600">この時間に、専任の担当者より{honor}へお電話いたします。<br />お問い合わせの際にいただいたお電話番号へおかけします。</p>
-                  <a href={googleCalendarUrl(bookedAt, view.senderName)} target="_blank" rel="noopener noreferrer" data-testid="lp-add-calendar"
+                  <p className="mt-4 text-sm leading-relaxed text-slate-600">この時間に、専任の担当者がオンライン（Google Meet）でお話をうかがいます。<br />{meetUrl ? "参加用のURLは、このご案内と同じ宛先にもお送りしています。" : "参加用のURLを、このご案内と同じ宛先にお送りします（数分以内）。"}</p>
+                  {meetUrl ? (
+                    <a href={meetUrl} target="_blank" rel="noopener noreferrer" data-testid="lp-meet"
+                      className="mx-auto mt-6 flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-lg border border-lp-gold-line bg-lp-ink text-sm font-semibold text-white hover:bg-lp-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                      <Video className="size-4 text-lp-gold" aria-hidden /> Google Meet に参加する
+                    </a>
+                  ) : null}
+                  <a href={googleCalendarUrl(bookedAt, view.senderName, meetUrl)} target="_blank" rel="noopener noreferrer" data-testid="lp-add-calendar"
                     className="mx-auto mt-6 flex h-11 w-full max-w-xs items-center justify-center gap-2 rounded-lg border border-lp-gold bg-white text-sm font-medium text-lp-ink hover:bg-lp-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <CalendarCheck2 className="size-4" aria-hidden /> Googleカレンダーに追加
                   </a>
@@ -221,7 +229,7 @@ export function ScoutPage({ token, initialMode, view }: { token: string; initial
                   <ol className="mt-6 space-y-4">
                     {[
                       { t: "専任担当によるマンツーマンのご相談", s: "費用は一切かかりません" },
-                      { t: "ご予約の時間にお電話（15分ほど）", s: "ご来社・書類のご用意は不要です" },
+                      { t: "ご予約の時間にオンライン面談（30分ほど）", s: "Google Meet でスマホから参加できます。ご来社・書類のご用意は不要です" },
                       { t: "情報収集だけでも歓迎いたします", s: "無理におすすめすることはございません" },
                     ].map(({ t, s }, i) => (
                       <li key={t} className="flex items-start gap-4 border-b border-lp-gold-soft pb-4 last:border-0 last:pb-0">
@@ -309,7 +317,7 @@ export function ScoutPage({ token, initialMode, view }: { token: string; initial
                     {pending ? <Loader2 className="size-5 animate-spin" /> : <CalendarCheck2 className="size-5 text-lp-gold" />}
                     {slot ? `${fmtSlot(slot)} で予約する` : "日付と時間をお選びください"}
                   </button>
-                  <p className="mt-3 flex items-center justify-center gap-1 text-center text-xs text-slate-500"><Clock className="size-3.5" aria-hidden />お問い合わせの際にいただいたお電話番号へおかけします</p>
+                  <p className="mt-3 flex items-center justify-center gap-1 text-center text-xs text-slate-500"><Clock className="size-3.5" aria-hidden />ご予約後、参加用のURL（Google Meet）をお送りします</p>
                 </div>
               </section>
             ) : null}

@@ -295,7 +295,7 @@ function toMobileE164(v: string) {
 /**
  * テスト送信（P2-DM-04）：本番の配信前に、自分の携帯・メールへ同じ文面を 1 通送って届き方を確認する。
  * リンク先は本番と同じ専用ページだが、テスト用リンクなので開封・予約・反応は記録しない。
- * 送り先の番号・アドレスは保存もログ出力もしない。
+ * 送り先の番号・アドレスはログに出さない。テストの予約に Meet の URL を送るためだけに 7 日間保存する（P2-DM-08）。
  */
 export async function sendTestDm(input: z.input<typeof testSchema>): Promise<R<{ live: boolean }>> {
   try {
@@ -316,7 +316,7 @@ export async function sendTestDm(input: z.input<typeof testSchema>): Promise<R<{
       if (!provider) throw new AppError("SMS_NOT_SET", "SMS 送信用の端末（SMS_GATEWAY_ACCOUNTS）が設定されていません");
       const device = provider.devices()[0];
       if (!device) throw new AppError("SMS_NOT_SET", "SMS 送信用の端末が見つかりません");
-      const { data: token, error } = await supabase.rpc("dm_test_link_create", { p_last_name: p.lastName });
+      const { data: token, error } = await supabase.rpc("dm_test_link_create", { p_last_name: p.lastName, p_channel: "sms", p_dest: phone });
       if (error) throw new Error(error.message);
       const text = buildDmSms({ body: p.body, lastName: p.lastName, senderName: s.sender_name, origin, token: token as string });
       const r = await provider.send(device.key, phone, text);
@@ -331,7 +331,7 @@ export async function sendTestDm(input: z.input<typeof testSchema>): Promise<R<{
     if (!senderReady(sender)) throw new Error("SENDER_NOT_SET");
     const provider = getMailProvider();
     if (!provider) throw new AppError("MAIL_NOT_SET", "メール送信サービスの鍵（BREVO_API_KEY）が設定されていません");
-    const { data: token, error } = await supabase.rpc("dm_test_link_create", { p_last_name: p.lastName });
+    const { data: token, error } = await supabase.rpc("dm_test_link_create", { p_last_name: p.lastName, p_channel: "email", p_dest: email.data });
     if (error) throw new Error(error.message);
     const mail = buildDmEmail({ subject: `【テスト】${p.subject}`, body: p.body, lastName: p.lastName, sender, origin, token: token as string });
     const r = await provider.send({ name: sender.name, email: sender.email }, { to: email.data, ...mail });

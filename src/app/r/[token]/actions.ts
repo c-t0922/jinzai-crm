@@ -1,9 +1,13 @@
 "use server";
 import { after } from "next/server";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { createSupabaseAnon } from "@/lib/supabase/anon";
-import { CAREER_TIMING_LABEL } from "@/lib/dm-email";
+import { CAREER_TIMING_LABEL, replyUrls } from "@/lib/dm-email";
+import { buildMeetEmail, buildMeetSms } from "@/lib/dm-meet";
 import { getCalendarSync } from "@/server/integrations/calendar";
+import { getMailProvider } from "@/server/integrations/mail";
+import { getSmsProvider } from "@/server/integrations/sms";
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{20,40}$/);
 
@@ -21,8 +25,42 @@ async function calendarKey(t: string) {
 
 const EVENT_MINUTES = 30;
 
-/** 予約を社内の Google カレンダーに入れる（応答を返したあとで実行。失敗しても予約は成立している） */
-function syncBooking(t: string, slot: string, test = false) {
+type MeetTarget = {
+  test: boolean; channel: "sms" | "email" | null; phone: string | null; email: string | null; deviceKey: string | null;
+  lastName: string | null; slot: string; senderName: string | null; senderEmail: string | null;
+};
+
+/** Meet の URL を、DM を送ったのと同じ経路（SMS の端末・メール）でご本人に送る。同じ予約には 2 回送らない（DB で確認） */
+async function sendMeetUrl(t: string, meetUrl: string, slot: string, origin: string) {
+  const { data, error } = await createSupabaseAnon().rpc("dm_meet_target", { p_token: t, p_meet_url: meetUrl, p_slot: slot });
+  if (error) { console.error("[dm-meet] target failed", error.code); return; }
+  const m = data as MeetTarget | null;
+  if (!m) return;
+  const notice = { lastName: m.lastName, slot: m.slot, meetUrl, senderName: m.senderName ?? "", test: m.test };
+  if (m.channel === "sms" && m.phone) {
+    const sms = getSmsProvider();
+    const device = sms?.devices().find((d) => d.key === m.deviceKey) ?? sms?.devices()[0];
+    if (!sms || !device) { console.error("[dm-meet] no sms device"); return; }
+    const r = await sms.send(device.key, m.phone, buildMeetSms(notice));
+    if (!r.ok) console.error("[dm-meet] sms failed", r.errorCode);
+  } else if (m.channel === "email" && m.email && m.senderEmail) {
+    const mail = getMailProvider();
+    if (!mail) { console.error("[dm-meet] no mail provider"); return; }
+    const r = await mail.send({ name: m.senderName ?? "", email: m.senderEmail }, { to: m.email, ...buildMeetEmail(notice), unsubscribeUrl: replyUrls(origin, t).oneClick });
+    if (!r.ok) console.error("[dm-meet] mail failed", r.errorCode);
+  }
+}
+
+async function siteOrigin() {
+  const h = await headers();
+  return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+}
+
+/**
+ * 予約を社内の Google カレンダー（Meet 付き）に入れ、Meet の URL をご本人に送る。
+ * 応答を返したあとで実行する（失敗しても予約は成立している）。
+ */
+function syncBooking(t: string, slot: string, origin: string, test = false) {
   const cal = getCalendarSync();
   if (!cal) return;
   after(async () => {
@@ -30,17 +68,18 @@ function syncBooking(t: string, slot: string, test = false) {
     const v = (data ?? {}) as { lastName?: string | null; careerTiming?: string | null };
     const start = new Date(slot);
     const timing = v.careerTiming ? CAREER_TIMING_LABEL[v.careerTiming] : null;
-    await cal.book({
+    const r = await cal.book({
       key: await calendarKey(t),
-      title: `${test ? "【テスト】" : ""}DM予約のお電話：${v.lastName ? `${v.lastName}様` : "お客様"}`,
+      title: `${test ? "【テスト】" : ""}DM予約の面談：${v.lastName ? `${v.lastName}様` : "お客様"}`,
       start: start.toISOString(),
       end: new Date(start.getTime() + EVENT_MINUTES * 60_000).toISOString(),
       description: [
         test ? "DM のテスト送信のリンクからの予約です（CRM には記録されていません）。" : "DMの専用ページからご予約いただいた方です。",
         timing ? `転職の時期：${timing}` : null,
-        "電話番号・ご本人のメモは CRM の架電センター（予約時刻から表示）で確認してください。",
+        "Google Meet の URL はご本人に自動で送っています。電話番号・ご本人のメモは CRM の架電センター（予約時刻から表示）で確認してください。",
       ].filter(Boolean).join("\n"),
     });
+    if (r.meetUrl) await sendMeetUrl(t, r.meetUrl, start.toISOString(), origin);
   });
 }
 
@@ -109,12 +148,12 @@ export async function bookSlot(input: z.input<typeof bookSchema>): Promise<BookR
   const r = data as { ok: boolean; slot?: string; reason?: "full" | "expired" | "invalid" };
   if (r.ok) {
     const slot = r.slot ?? p.data.slot;
-    syncBooking(p.data.token, slot);
+    syncBooking(p.data.token, slot, await siteOrigin());
     return { ok: true, slot };
   }
   // テスト送信のリンク：CRM には記録しないが、カレンダー連携の確認のため【テスト】の予定は入れる
   if (r.reason === "invalid" && (await isTest(p.data.token))) {
-    syncBooking(p.data.token, p.data.slot, true);
+    syncBooking(p.data.token, p.data.slot, await siteOrigin(), true);
     return { ok: true, slot: p.data.slot };
   }
   return { ok: false, reason: r.reason ?? "invalid" };

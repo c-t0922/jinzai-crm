@@ -49,6 +49,12 @@ test.describe("DM 配信", () => {
     await expect(p2.getByTestId("lp-add-calendar")).toHaveAttribute("href", /calendar\.google\.com\/calendar\/render\?action=TEMPLATE/);
     await anon.close();
     await expect.poll(async () => (await sql<{ booked_slot: string | null; opened_at: string | null }>("select booked_slot, opened_at from dm_recipients where token = $1", [rcp2.token]))[0].booked_slot).not.toBeNull();
+    // 予約すると Google Meet の URL が発行・送信され（開発環境は仮の URL）、専用ページにも参加ボタンが出る（P2-DM-08）
+    await expect.poll(async () => (await sql<{ meet_url: string | null }>("select meet_url from dm_recipients where token = $1", [rcp2.token]))[0].meet_url).toMatch(/^https:\/\/meet\.google\.com\//);
+    const p3 = await browser.newPage();
+    await p3.goto(`/r/${rcp2.token}`);
+    await expect(p3.getByTestId("lp-meet")).toHaveAttribute("href", /^https:\/\/meet\.google\.com\//);
+    await p3.close();
 
     // 開いた・予約した 2 人は担当に割り当てられ、架電センターに並ぶ
     await expect.poll(async () => (await sql<{ n: number }>(
@@ -139,6 +145,8 @@ test.describe("DM 配信", () => {
     await anon.close();
     const after = await sql<{ n: string }>("select count(*) n from dm_recipients where booked_slot is not null");
     expect(after[0].n).toBe(before[0].n);
+    // テストの予約でも、テスト送信の宛先に Meet の URL が送られる
+    await expect.poll(async () => (await sql<{ meet_url: string | null }>("select meet_url from dm_test_links where token = $1", [t.token]))[0].meet_url).not.toBeNull();
   });
 
   test("無効なリンクは「見つかりません」", async ({ page }) => {
