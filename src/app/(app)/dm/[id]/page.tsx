@@ -11,14 +11,18 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EmptyState } from "@/components/states";
 import { StatTile } from "@/features/kpi/stat-tile";
 import { fmtDateTime, fmtNum, fmtPct, ratio } from "@/lib/format";
-import { DM_RESPONSE_LABEL, PREFERRED_TIME_LABEL, senderReady } from "@/lib/dm-email";
+import { CAREER_TIMING_LABEL, DM_RESPONSE_LABEL, PREFERRED_TIME_LABEL, senderReady } from "@/lib/dm-email";
 import { DmSendPanel } from "@/features/dm/dm-send-panel";
 import { getSmsProvider } from "@/server/integrations/sms";
 import { STATUS_BADGE, type CampaignRow } from "@/features/dm/shared";
 
 export const metadata: Metadata = { title: "DM配信の詳細" };
 
-type Responder = { contactId: string; name: string; pref: string | null; response: string; preferredTime: string | null; replyText: string | null; respondedAt: string; queueState: string; callable: boolean; assignee: string | null };
+type Responder = {
+  contactId: string; name: string; pref: string | null; response: string; preferredTime: string | null; replyText: string | null; respondedAt: string | null;
+  bookedSlot: string | null; careerTiming: string | null; customerNote: string | null; openedAt: string | null; openCount: number;
+  queueState: string; callable: boolean; assignee: string | null;
+};
 
 export default async function DmDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireUser("dm.manage");
@@ -54,10 +58,11 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
         actions={<>{STATUS_BADGE[c.status]}<Link href="/dm" className="text-sm text-slate-500 hover:text-accent-blue">一覧へ戻る</Link></>}
       />
       <PageBody className="space-y-4">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
           <StatTile label="対象" value={fmtNum(c.targetCount)} sub={`送信待ち ${fmtNum(c.queued)}`} />
           <StatTile label="送信済み" value={fmtNum(c.sent)} sub={c.failed || c.skipped ? `失敗 ${fmtNum(c.failed)}・除外 ${fmtNum(c.skipped)}` : undefined} />
-          <StatTile label="電話希望" value={c.sent ? fmtNum(c.callWanted) : "未計測"} sub={c.sent ? `反応率 ${sentPct(c.callWanted)}` : undefined} testId="dm-call-wanted" />
+          <StatTile label="開封（専用ページを見た）" value={c.sent ? fmtNum(c.opened) : "未計測"} sub={c.sent ? `開封率 ${sentPct(c.opened)}` : undefined} testId="dm-opened" />
+          <StatTile label="予約・電話希望" value={c.sent ? fmtNum(c.callWanted) : "未計測"} sub={c.sent ? `うち日時の予約 ${fmtNum(c.booked)}・反応率 ${sentPct(c.callWanted)}` : undefined} testId="dm-call-wanted" />
           <StatTile label="返信あり（要確認）" value={c.sent ? fmtNum(c.replied) : "未計測"} />
           <StatTile label="今は不要" value={c.sent ? fmtNum(c.notInterested) : "未計測"} />
           <StatTile label="配信停止" value={c.sent ? fmtNum(c.optOut) : "未計測"} />
@@ -76,28 +81,33 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
 
         <Card>
           <CardHeader>
-            <CardTitle>反応した人</CardTitle>
-            <Link href="/call-lists/new?from=dm" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-white hover:bg-primary/90"><ListPlus className="size-4" /> 電話希望の人で架電リストを作成</Link>
+            <CardTitle>反応した人・専用ページを見た人</CardTitle>
+            <Link href="/call-lists/new?from=dm" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-white hover:bg-primary/90"><ListPlus className="size-4" /> この人たちで架電リストを作成</Link>
           </CardHeader>
           <CardContent className="p-0">
             {!responders.length ? (
-              <EmptyState title="まだ反応はありません" description={c.sent ? (isSms ? "リンクが押されるか SMS に返信があると、ここに表示されます" : "メールのボタンが押されると、ここに表示されます") : "送信すると、反応がここに表示されます"} />
+              <EmptyState title="まだ反応はありません" description={c.sent ? (isSms ? "専用ページが開かれるか SMS に返信があると、ここに表示されます" : "専用ページが開かれると、ここに表示されます") : "送信すると、反応がここに表示されます"} />
             ) : (
               <Table>
-                <THead><tr><TH>氏名</TH><TH>反応</TH><TH>希望の時間帯・返信内容</TH><TH>地域</TH><TH>担当</TH><TH>反応日時</TH></tr></THead>
+                <THead><tr><TH>氏名</TH><TH>反応</TH><TH>予約日時・希望</TH><TH>転職の時期・ご本人のメモ</TH><TH>地域</TH><TH>ページ閲覧</TH><TH>担当</TH></tr></THead>
                 <TBody>
                   {responders.map((r) => (
                     <TR key={r.contactId}>
                       <TD><Link href={`/contacts/${r.contactId}`} className="font-medium hover:text-accent-blue">{r.name}</Link></TD>
-                      <TD>{r.response === "call_wanted" ? <Badge tone="emerald">{DM_RESPONSE_LABEL[r.response]}</Badge> : r.response === "replied" ? <Badge tone="amber">{DM_RESPONSE_LABEL[r.response]}</Badge> : <Badge>{DM_RESPONSE_LABEL[r.response]}</Badge>}</TD>
-                      <TD className="max-w-72 text-xs">
-                        {r.preferredTime ? PREFERRED_TIME_LABEL[r.preferredTime] : null}
+                      <TD>{r.response === "call_wanted" ? <Badge tone="emerald">{r.bookedSlot ? "予約" : "電話希望"}</Badge> : r.response === "replied" ? <Badge tone="amber">{DM_RESPONSE_LABEL[r.response]}</Badge> : r.response === "opened" ? <Badge tone="blue">ページを見た</Badge> : <Badge>{DM_RESPONSE_LABEL[r.response]}</Badge>}</TD>
+                      <TD className="max-w-60 text-xs">
+                        {r.bookedSlot ? <span className="tabular font-semibold text-primary">{fmtDateTime(r.bookedSlot)}</span> : r.preferredTime ? PREFERRED_TIME_LABEL[r.preferredTime] : null}
                         {r.replyText ? <span className="block truncate text-slate-600" title={r.replyText}>「{r.replyText}」</span> : null}
-                        {!r.preferredTime && !r.replyText ? "—" : null}
+                        {!r.bookedSlot && !r.preferredTime && !r.replyText ? "—" : null}
+                      </TD>
+                      <TD className="max-w-72 text-xs">
+                        {r.careerTiming ? <span className="block">{CAREER_TIMING_LABEL[r.careerTiming]}</span> : null}
+                        {r.customerNote ? <span className="block truncate text-slate-600" title={r.customerNote}>「{r.customerNote}」</span> : null}
+                        {!r.careerTiming && !r.customerNote ? "—" : null}
                       </TD>
                       <TD className="text-xs">{r.pref ?? "—"}</TD>
-                      <TD className="text-xs">{r.assignee ?? (r.response === "call_wanted" ? <span className="text-amber-700">未割当</span> : "—")}</TD>
-                      <TD className="tabular text-xs">{fmtDateTime(r.respondedAt)}</TD>
+                      <TD className="tabular text-xs">{r.openedAt ? <>{fmtDateTime(r.openedAt)}{r.openCount > 1 ? <span className="ml-1 text-slate-500">（{fmtNum(r.openCount)}回）</span> : null}</> : "—"}</TD>
+                      <TD className="text-xs">{r.assignee ?? (r.response === "call_wanted" || r.response === "opened" ? <span className="text-amber-700">未割当</span> : "—")}</TD>
                     </TR>
                   ))}
                 </TBody>

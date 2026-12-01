@@ -11,6 +11,8 @@ import { EmptyState, ErrorState } from "@/components/states";
 import { fmtDateTime, fmtNum, fmtPct, ratio } from "@/lib/format";
 import { senderReady } from "@/lib/dm-email";
 import { DmSettingsForm } from "@/features/dm/dm-settings-form";
+import { DmBookingForm } from "@/features/dm/dm-booking-form";
+import { DM_BOOKING_DEFAULT, type DmBooking } from "@/lib/dm-booking";
 import { SmsInboundButton } from "@/features/dm/sms-inbound-button";
 import { getSmsProvider } from "@/server/integrations/sms";
 import type { DmSettings } from "@/server/domain/dm/actions";
@@ -27,10 +29,12 @@ export default async function DmPage() {
     supabase.from("call_rules").select("value").eq("key", "dm_settings").maybeSingle(),
     supabase.rpc("dm_sent_today"),
   ]);
-  const [{ data: smsTodayRaw }, { data: webhook }] = await Promise.all([
+  const [{ data: smsTodayRaw }, { data: webhook }, { data: bookingRule }] = await Promise.all([
     supabase.rpc("dm_sms_sent_today"),
     supabase.from("call_rules").select("value").eq("key", "dm_sms_webhook").maybeSingle(),
+    supabase.from("call_rules").select("value").eq("key", "dm_booking").maybeSingle(),
   ]);
+  const booking: DmBooking = { ...DM_BOOKING_DEFAULT, ...((bookingRule?.value ?? {}) as Partial<DmBooking>) };
   const s = (rule?.value ?? {}) as Partial<DmSettings>;
   const settings: DmSettings = {
     sender_name: s.sender_name ?? "", sender_email: s.sender_email ?? "", sender_address: s.sender_address ?? "", sender_contact: s.sender_contact ?? "",
@@ -53,7 +57,7 @@ export default async function DmPage() {
       />
       <PageBody className="space-y-4">
         <ol className="grid grid-cols-1 gap-2 text-sm md:grid-cols-4">
-          {["送る相手と文面を決める", "今日の分を送信（1日の上限まで）", "本人がリンクで「電話希望」を押す・SMSに返信する", "電話希望の人で架電リストを作り、架電センターで電話"].map((t, i) => (
+          {["送る相手を決め、宛名入りの文面（スカウト風）で送る", "今日の分を送信（1日の上限まで）", "本人が専用ページを開く（＝開封）・カレンダーで電話の日時を予約", "予約・ページを見た人で架電リストを作り、架電センターで電話"].map((t, i) => (
             <li key={t} className="flex items-start gap-2 rounded-lg border border-border bg-white p-3">
               <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-white">{i + 1}</span><span>{t}</span>
             </li>
@@ -70,7 +74,7 @@ export default async function DmPage() {
               <EmptyState title="配信はまだありません" description="「新しい配信」から送る相手と文面を決めてください" />
             ) : (
               <Table>
-                <THead><tr><TH>配信名</TH><TH>種類</TH><TH>状態</TH><TH className="text-right">対象</TH><TH className="text-right">送信済み</TH><TH className="text-right">電話希望</TH><TH className="text-right">反応率</TH><TH className="text-right">不要・配信停止</TH><TH>作成</TH></tr></THead>
+                <THead><tr><TH>配信名</TH><TH>種類</TH><TH>状態</TH><TH className="text-right">対象</TH><TH className="text-right">送信済み</TH><TH className="text-right">開封（ページ閲覧）</TH><TH className="text-right">開封率</TH><TH className="text-right">予約・電話希望</TH><TH className="text-right">反応率</TH><TH className="text-right">不要・配信停止</TH><TH>作成</TH></tr></THead>
                 <TBody>
                   {list.map((c) => (
                     <TR key={c.id}>
@@ -79,6 +83,8 @@ export default async function DmPage() {
                       <TD>{STATUS_BADGE[c.status]}</TD>
                       <TD className="tabular text-right">{fmtNum(c.targetCount)}</TD>
                       <TD className="tabular text-right">{fmtNum(c.sent)}</TD>
+                      <TD className="tabular text-right">{fmtNum(c.opened)}</TD>
+                      <TD className="tabular text-right">{fmtPct(ratio(c.opened, c.sent))}</TD>
                       <TD className="tabular text-right font-semibold text-primary">{fmtNum(c.callWanted)}{c.replied ? <span className="ml-1 text-xs font-normal text-amber-700">＋返信{fmtNum(c.replied)}</span> : null}</TD>
                       <TD className="tabular text-right">{fmtPct(ratio(c.callWanted, c.sent))}</TD>
                       <TD className="tabular text-right">{fmtNum(c.optOut + c.notInterested)}</TD>
@@ -116,6 +122,17 @@ export default async function DmPage() {
               </>
             )}
             <p className="text-xs text-slate-500">送信は 9〜20 時（日本時間）だけ。送信中は画面を開いたままにしてください（{fmtNum(settings.sms_interval_seconds)}秒おきに1台1通ずつ送ります）。</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>専用ページの予約カレンダー</CardTitle>
+            <span className="text-xs text-slate-500">DM のリンク先（お一人ずつの専用ページ）で選べる日時</span>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-xs text-slate-500">予約が入った枠は「1枠に受ける人数」に達すると選べなくなります。予約した人は、その日時から架電センターに表示されます（架電リストに入っている場合）。</p>
+            <DmBookingForm initial={booking} />
           </CardContent>
         </Card>
 

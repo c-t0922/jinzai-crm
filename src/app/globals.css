@@ -21,6 +21,14 @@
   --warning: #b45309;
   --danger: #e11d48;
   --nav: #101c3f;
+  /* DM の専用ページ（お客様向け・招待状風）だけで使う色 */
+  --lp-ink: #0c1733;
+  --lp-ink-2: #15224a;
+  --lp-gold: #b8955a;
+  --lp-gold-soft: #e9dcc3;
+  --lp-ivory: #fbf8f2;
+  --lp-gold-line: rgb(184 149 90 / 0.55);
+  --lp-gold-faint: rgb(184 149 90 / 0.22);
   --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 1px rgb(16 24 40 / 0.02);
   --shadow-raised: 0 8px 24px -8px rgb(16 24 40 / 0.18), 0 2px 6px -2px rgb(16 24 40 / 0.08);
 }
@@ -41,6 +49,14 @@
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-nav: var(--nav);
+  --color-lp-ink: var(--lp-ink);
+  --color-lp-ink-2: var(--lp-ink-2);
+  --color-lp-gold: var(--lp-gold);
+  --color-lp-gold-soft: var(--lp-gold-soft);
+  --color-lp-ivory: var(--lp-ivory);
+  --color-lp-gold-line: var(--lp-gold-line);
+  --color-lp-gold-faint: var(--lp-gold-faint);
+  --font-mincho: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
   --shadow-card: var(--shadow-card);
   --shadow-raised: var(--shadow-raised);
   --font-sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;

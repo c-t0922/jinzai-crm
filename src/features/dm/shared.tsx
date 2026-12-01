@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 
 export type CampaignRow = {
   id: string; name: string; channel: "email" | "sms"; subject: string; body: string; status: string; targetCount: number; createdAt: string;
-  queued: number; sending: number; sent: number; failed: number; skipped: number; callWanted: number; replied: number; notInterested: number; optOut: number;
+  queued: number; sending: number; sent: number; opened: number; booked: number; failed: number; skipped: number; callWanted: number; replied: number; notInterested: number; optOut: number;
 };
 
 export const STATUS_BADGE: Record<string, React.ReactNode> = {
