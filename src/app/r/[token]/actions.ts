@@ -22,7 +22,7 @@ async function calendarKey(t: string) {
 const EVENT_MINUTES = 30;
 
 /** 予約を社内の Google カレンダーに入れる（応答を返したあとで実行。失敗しても予約は成立している） */
-function syncBooking(t: string, slot: string) {
+function syncBooking(t: string, slot: string, test = false) {
   const cal = getCalendarSync();
   if (!cal) return;
   after(async () => {
@@ -32,11 +32,11 @@ function syncBooking(t: string, slot: string) {
     const timing = v.careerTiming ? CAREER_TIMING_LABEL[v.careerTiming] : null;
     await cal.book({
       key: await calendarKey(t),
-      title: `DM予約のお電話：${v.lastName ? `${v.lastName}様` : "お客様"}`,
+      title: `${test ? "【テスト】" : ""}DM予約のお電話：${v.lastName ? `${v.lastName}様` : "お客様"}`,
       start: start.toISOString(),
       end: new Date(start.getTime() + EVENT_MINUTES * 60_000).toISOString(),
       description: [
-        "DMの専用ページからご予約いただいた方です。",
+        test ? "DM のテスト送信のリンクからの予約です（CRM には記録されていません）。" : "DMの専用ページからご予約いただいた方です。",
         timing ? `転職の時期：${timing}` : null,
         "電話番号・ご本人のメモは CRM の架電センター（予約時刻から表示）で確認してください。",
       ].filter(Boolean).join("\n"),
@@ -71,7 +71,11 @@ export async function submitReply(input: z.input<typeof schema>): Promise<{ ok: 
     cancelBooking(p.data.token);
     return { ok: true };
   }
-  return { ok: await isTest(p.data.token) };
+  if (await isTest(p.data.token)) {
+    cancelBooking(p.data.token);
+    return { ok: true };
+  }
+  return { ok: false };
 }
 
 /** 専用ページが画面に表示された（＝開封）。リンクの先読みでは JavaScript が動かないため記録されない */
@@ -108,6 +112,10 @@ export async function bookSlot(input: z.input<typeof bookSchema>): Promise<BookR
     syncBooking(p.data.token, slot);
     return { ok: true, slot };
   }
-  if (r.reason === "invalid" && (await isTest(p.data.token))) return { ok: true, slot: p.data.slot };
+  // テスト送信のリンク：CRM には記録しないが、カレンダー連携の確認のため【テスト】の予定は入れる
+  if (r.reason === "invalid" && (await isTest(p.data.token))) {
+    syncBooking(p.data.token, p.data.slot, true);
+    return { ok: true, slot: p.data.slot };
+  }
   return { ok: false, reason: r.reason ?? "invalid" };
 }
