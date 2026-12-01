@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(133);
+select plan(141);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -316,6 +316,24 @@ begin
 end $$;
 select is(((select sms from pv_fast)->>'eligible')::int, pg_temp.eligible_count('sms'), 'SMS の対象者数は送信の対象と同じ数');
 select is(((select email from pv_fast)->>'eligible')::int, pg_temp.eligible_count('email'), 'メールの対象者数は送信の対象と同じ数');
+
+-- ---------- 開いた人を配信の架電担当に割り当てる（P2-DM-06） ----------
+select pg_temp.login('caller01@example.test');
+select throws_ok($$select dm_campaign_set_caller((select cid from sms_t), null)$$, '42501', null, '架電担当は配信の担当を決められない');
+select pg_temp.logout();
+select pg_temp.login('admin@example.test');
+select throws_ok($$select dm_campaign_set_caller((select cid from sms_t), (select id from users where email = 'pm@example.test'))$$, '22023', null, '架電できない人は配信の担当にできない');
+select ok(exists(select 1 from dm_callers() where name is not null), '配信の担当の候補を一覧できる');
+select lives_ok($$select dm_campaign_set_caller((select cid from sms_t), (select id from users where email = 'caller02@example.test'))$$, '配信の担当を決められる');
+select pg_temp.logout();
+create temp table route_r as select r.id, r.contact_id, r.token from dm_recipients r
+  where r.campaign_id = (select cid from sms_t) and r.opened_at is null and r.response is null limit 1;
+update dm_recipients set status = 'sent', sent_at = now() where id = (select id from route_r);
+select is((select count(*)::int from route_r), 1, '開封前の宛先がある');
+select ok(dm_mark_opened((select token from route_r)), '専用ページを開く');
+select is((select u.email from assignments a join users u on u.id = a.user_id where a.contact_id = (select contact_id from route_r) and a.released_at is null),
+  'caller02@example.test', '開いた人は配信の担当に割り当てられる');
+select is((select count(*)::int from assignments where contact_id = (select contact_id from route_r) and released_at is null), 1, '担当は 1 人だけ');
 
 select * from finish();
 rollback;

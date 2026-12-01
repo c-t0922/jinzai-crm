@@ -46,6 +46,20 @@ function Ornament({ children, dark }: { children: React.ReactNode; dark?: boolea
 }
 
 /** お一人ずつの専用ページ（招待状風のご案内＋カレンダー予約） */
+/** お客様ご自身の Google カレンダーに予定を追加するリンク（30 分） */
+function googleCalendarUrl(at: string, sender: string) {
+  const f = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const s = new Date(at);
+  const e = new Date(s.getTime() + 30 * 60_000);
+  const q = new URLSearchParams({
+    action: "TEMPLATE",
+    text: `${sender}からのお電話（お仕事のご相談）`,
+    dates: `${f(s)}/${f(e)}`,
+    details: "ご予約いただいた時間に、専任の担当者からお電話いたします。",
+  });
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+}
+
 export function ScoutPage({ token, initialMode, view }: { token: string; initialMode: "reply" | "stop"; view: View }) {
   const router = useRouter();
   const name = view.lastName;
@@ -175,6 +189,10 @@ export function ScoutPage({ token, initialMode, view }: { token: string; initial
                   <p className="mt-4 font-mincho text-[26px] font-semibold tabular text-lp-ink">{fmtSlot(bookedAt)}</p>
                   <div className="mx-auto mt-4 h-px w-12 bg-lp-gold-line" aria-hidden />
                   <p className="mt-4 text-sm leading-relaxed text-slate-600">この時間に、専任の担当者より{honor}へお電話いたします。<br />お問い合わせの際にいただいたお電話番号へおかけします。</p>
+                  <a href={googleCalendarUrl(bookedAt, view.senderName)} target="_blank" rel="noopener noreferrer" data-testid="lp-add-calendar"
+                    className="mx-auto mt-6 flex h-11 w-full max-w-xs items-center justify-center gap-2 rounded-lg border border-lp-gold bg-white text-sm font-medium text-lp-ink hover:bg-lp-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <CalendarCheck2 className="size-4" aria-hidden /> Googleカレンダーに追加
+                  </a>
                   <button type="button" className="mt-5 text-xs text-accent-blue underline" onClick={() => { setDone(null); setDay(firstDay); }}>日時を変更する</button>
                 </div>
               </section>

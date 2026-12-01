@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { FlaskConical, Loader2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, Input, Textarea } from "@/components/ui/input";
+import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { fmtNum } from "@/lib/format";
 import { PLACEHOLDER_LAST_NAME, hasNamePlaceholder, personalize } from "@/lib/dm-email";
 import { DM_TEMPLATES } from "@/lib/dm-templates";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { GroupEditor, clean, type Group } from "@/features/call-lists/list-builder";
 import { createCampaign, previewDm, sendTestDm, type DmChannel, type DmPreview } from "@/server/domain/dm/actions";
 
-export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, senderName, origin }: { senderOk: boolean; smsSenderOk: boolean; dailyLimit: number; smsDailyLimit: number; senderName: string; origin: string }) {
+export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, senderName, origin, callers }: { senderOk: boolean; smsSenderOk: boolean; dailyLimit: number; smsDailyLimit: number; senderName: string; origin: string; callers: { id: string; name: string }[] }) {
   const router = useRouter();
   const [channel, setChannel] = useState<DmChannel>("sms");
   const [tpl, setTpl] = useState(DM_TEMPLATES[0].key);
@@ -27,6 +27,7 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
   const [subject, setSubject] = useState(DM_TEMPLATES[0].subject);
   const [body, setBody] = useState(DM_TEMPLATES[0].email);
   const [limit, setLimit] = useState(smsDailyLimit);
+  const [callerId, setCallerId] = useState(callers.length === 1 ? callers[0].id : "");
   const [pending, start] = useTransition();
   const [testTo, setTestTo] = useState("");
   const [testName, setTestName] = useState("");
@@ -171,7 +172,7 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
             <form className="space-y-3" onSubmit={(e) => {
               e.preventDefault();
               start(async () => {
-                const r = await createCampaign({ channel, name, subject: isSms ? "" : subject, body: isSms ? smsBody : body, limit, filter: JSON.parse(json) });
+                const r = await createCampaign({ channel, name, subject: isSms ? "" : subject, body: isSms ? smsBody : body, limit, filter: JSON.parse(json), callerId: callerId || null });
                 if (!r.ok) return void toast.error(r.error);
                 toast.success("配信を作成しました。次の画面で送信します");
                 router.push(`/dm/${r.data}`);
@@ -180,6 +181,12 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
               <Field label="配信名（社内用）" htmlFor="dm-cname"><Input id="dm-cname" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="例：東京・30代・12月第1週" /></Field>
               <Field label="最大件数" htmlFor="dm-max" hint={isSms ? `問い合わせが新しい人から順に選びます。全端末で1日 ${fmtNum(smsDailyLimit)} 通まで送れます` : `問い合わせが新しい人から順に選びます。1日 ${fmtNum(dailyLimit)} 通まで送れます`}>
                 <Input id="dm-max" type="number" min={1} max={10000} value={limit} onChange={(e) => setLimit(Number(e.target.value))} />
+              </Field>
+              <Field label="ページを開いた人を架電する担当" htmlFor="dm-caller" hint="専用ページを開いた人・予約した人は、この担当の架電センターに自動で並びます（予約した人は予約時刻から）">
+                <Select id="dm-caller" value={callerId} onChange={(e) => setCallerId(e.target.value)}>
+                  <option value="">あとで決める（自動で割り当てない）</option>
+                  {callers.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                </Select>
               </Field>
               {!canSend ? <p role="alert" className="text-xs text-rose-600">送信者情報が未設定です。DM配信の画面で先に設定してください（作成はできますが送信できません）。</p> : null}
               <Button type="submit" className="w-full" disabled={pending || !name.trim() || !nameOk || (isSms ? !smsBody.trim() || smsLen > SMS_BODY_MAX : !subject.trim() || !body.trim()) || targets === 0}>
