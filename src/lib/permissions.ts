@@ -68,7 +68,7 @@ export function can(roles: readonly Role[], perm: Permission) {
   return roles.some((r) => MATRIX[perm].includes(r));
 }
 
-/** 兼務は権限の和集合。管理者・PM は MFA 必須 */
+/** 兼務は権限の和集合。MFA 必須はシステム管理者だけ（2026-12-01 社長判断。PM 等は不要） */
 export function requiresMfa(roles: readonly Role[]) {
-  return roles.includes("admin") || roles.includes("pm");
+  return roles.includes("admin");
 }

@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(150);
+select plan(152);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -351,6 +351,19 @@ select pg_temp.logout();
 set local role anon;
 select throws_ok('select dm_live(72)', '42501', null, '匿名はリアルタイム一覧を見られない');
 reset role;
+
+-- MFA 必須はシステム管理者だけ（P1-AUTH-03）：MFA 未完了（aal1）でも PM は管理権限、管理者は無し
+select pg_temp.logout();
+update call_rules set value = 'true' where key = 'mfa_required';  -- 本番と同じ設定で確認（テストの終わりで rollback）
+select set_config('role', 'postgres', true);
+select set_config('request.jwt.claims', json_build_object('sub', (select id from auth.users where email = 'pm@example.test'), 'role', 'authenticated', 'aal', 'aal1')::text, true);
+select set_config('role', 'authenticated', true);
+select ok(is_manager(), 'PM は MFA なし（aal1）でも管理権限を持つ');
+select set_config('role', 'postgres', true);
+select set_config('request.jwt.claims', json_build_object('sub', (select id from auth.users where email = 'admin@example.test'), 'role', 'authenticated', 'aal', 'aal1')::text, true);
+select set_config('role', 'authenticated', true);
+select ok(not is_manager(), '管理者は MFA なし（aal1）では管理権限を持たない');
+select pg_temp.logout();
 
 select * from finish();
 rollback;

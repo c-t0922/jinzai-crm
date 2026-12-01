@@ -111,7 +111,7 @@ export function RulesForm({ rules, editable }: { rules: Record<string, unknown>;
       <Row title="通話録音" desc="告知・同意の運用が確定するまで無効（設定変更は運用確定後にシステム管理者が実施）">
         <Badge tone={rules.recording_enabled ? "amber" : "slate"}>{rules.recording_enabled ? "有効" : "無効"}</Badge>
       </Row>
-      <Row title="管理者・PM の多要素認証" desc="セキュリティ設定のため画面からは変更できません">
+      <Row title="システム管理者の多要素認証" desc="セキュリティ設定のため画面からは変更できません">
         <Badge tone={rules.mfa_required ? "emerald" : "amber"}>{rules.mfa_required ? "必須" : "ローカル開発のため無効"}</Badge>
       </Row>
     </div>

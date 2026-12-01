@@ -136,7 +136,7 @@ function CreateUser({ open, teams, onClose }: { open: boolean; teams: Team[]; on
   }
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent title="ユーザーを招待" description="招待リンクを発行します。本人がリンクを開いてパスワードを設定します。管理者・PM は初回ログイン時に多要素認証の登録が必要です。">
+      <DialogContent title="ユーザーを招待" description="招待リンクを発行します。本人がリンクを開いてパスワードを設定します。システム管理者は初回ログイン時に多要素認証の登録が必要です。">
         <form className="space-y-3" onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
