@@ -14,12 +14,14 @@ test("管理者が発行した招待リンクから本人がパスワードを�
   await page.fill("#n-email", email);
   await page.getByRole("button", { name: "招待リンクを発行する" }).click();
   const link = await page.getByTestId("issued-link").inputValue();
-  expect(link).toContain("/auth/v1/verify");
+  expect(link).toContain("/auth/open?th=");
 
-  // 本人のブラウザ（別セッション）でリンクを開く
+  // 本人のブラウザ（別セッション）でリンクを開く。先読み（同じ URL への GET）があってもリンクは使われない
   const ctx = await browser.newContext();
   const p2 = await ctx.newPage();
+  expect((await ctx.request.get(link)).ok()).toBe(true);
   await p2.goto(link);
+  await p2.getByTestId("auth-open").click();
   await expect(p2).toHaveURL(/\/set-password/, { timeout: 20_000 });
   await p2.fill("#password", "Kakuu-Test-2026");
   await p2.fill("#confirm", "Kakuu-Test-2027");
@@ -31,9 +33,21 @@ test("管理者が発行した招待リンクから本人がパスワードを�
   await expect(p2).toHaveURL(/\/dashboard/, { timeout: 20_000 });
   await ctx.close();
 
-  // 再発行リンク（パスワードを忘れた場合）
+  // 再発行リンク（パスワードを忘れた場合）：管理者が発行し、本人がボタンから再設定できる
   const [u] = await sql<{ id: string }>("select id from users where email = $1", [email]);
   expect(u).toBeTruthy();
+  await page.reload();
+  await page.getByRole("row").filter({ hasText: email }).getByRole("button").last().click();
+  await page.getByRole("button", { name: "パスワード設定リンクを発行" }).click();
+  const relink = await page.getByTestId("issued-link").inputValue();
+  expect(relink).toContain("type=recovery");
+  const ctx2 = await browser.newContext();
+  const p3 = await ctx2.newPage();
+  await p3.goto(relink);
+  await p3.goto(relink);
+  await p3.getByTestId("auth-open").click();
+  await expect(p3).toHaveURL(/\/set-password/, { timeout: 20_000 });
+  await ctx2.close();
 });
 
 test("token_hash 形式のリンクにも対応", async ({ page }) => {
