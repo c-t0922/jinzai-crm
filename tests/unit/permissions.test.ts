@@ -24,8 +24,10 @@ describe("権限マトリクス（docs/06 と一致）", () => {
   it("兼務（TL + 架電）は和集合", () => {
     expect(can(["caller", "team_leader"], "calllists.manage")).toBe(true);
   });
-  it("管理者・PM は MFA 必須", () => {
-    expect(requiresMfa(["pm"])).toBe(true);
+  it("MFA 必須はシステム管理者だけ（2026-12-01 社長判断）", () => {
+    expect(requiresMfa(["admin"])).toBe(true);
+    expect(requiresMfa(["caller", "admin"])).toBe(true);
+    expect(requiresMfa(["pm", "executive"])).toBe(false);
     expect(requiresMfa(["caller", "team_leader"])).toBe(false);
   });
 });

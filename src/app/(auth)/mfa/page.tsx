@@ -16,7 +16,7 @@ export default async function MfaPage() {
       <div className="w-full max-w-sm rounded-xl border border-border bg-white shadow-card p-6">
         <h1 className="text-lg font-semibold">多要素認証</h1>
         <p className="mb-4 mt-1 text-xs text-slate-500">
-          管理者・PM のアカウントは、認証アプリ（Google Authenticator など）による確認が必須です。
+          システム管理者のアカウントは、認証アプリ（Google Authenticator など）による確認が必須です。
         </p>
         <MfaForm mode={verified ? "verify" : "enroll"} factorId={verified?.id} />
       </div>
