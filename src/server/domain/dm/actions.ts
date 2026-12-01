@@ -33,7 +33,11 @@ export async function previewDm(filter: FilterNode, ch: DmChannel = "email"): Pr
   try {
     await authorize("dm.manage");
     const supabase = await createSupabaseServer();
-    const { data, error } = await supabase.rpc("dm_preview", { p_filter: ruleSchema.parse(filter), p_channel: channel.parse(ch) });
+    const args = { p_filter: ruleSchema.parse(filter), p_channel: channel.parse(ch) };
+    let { data, error } = await supabase.rpc("dm_preview", args);
+    // 本番（無料プラン）は、しばらく使っていないとデータの読み込みが遅く 1 回目だけ時間切れになることがある。
+    // 1 回目で読み込みが済むので、時間切れのときは 1 回だけやり直す
+    if (error?.code === "57014") ({ data, error } = await supabase.rpc("dm_preview", args));
     // 時間切れ（57014）：数えられないだけなので、絞り込みを案内する（配信の作成は別の処理でできる）
     if (error?.code === "57014") throw new AppError("TIMEOUT", "対象が多く、数えきれませんでした。都道府県などで絞ってください");
     if (error) throw new Error(error.message);
@@ -62,7 +66,11 @@ export async function createCampaign(input: z.input<typeof createSchema>): Promi
     await authorize("dm.manage");
     const p = createSchema.parse(input);
     const supabase = await createSupabaseServer();
-    const { data, error } = await supabase.rpc("dm_campaign_create", { p_name: p.name, p_subject: p.subject, p_body: p.body, p_filter: p.filter, p_limit: p.limit, p_channel: p.channel });
+    const args = { p_name: p.name, p_subject: p.subject, p_body: p.body, p_filter: p.filter, p_limit: p.limit, p_channel: p.channel };
+    let { data, error } = await supabase.rpc("dm_campaign_create", args);
+    // 時間切れは丸ごと取り消される（何も作られない）ので、1 回だけやり直す（previewDm と同じ理由）
+    if (error?.code === "57014") ({ data, error } = await supabase.rpc("dm_campaign_create", args));
+    if (error?.code === "57014") throw new AppError("TIMEOUT", "時間内に作成できませんでした。もう一度押すか、都道府県などで絞ってください");
     if (error) throw new Error(error.message);
     // 専用ページを開いた人・予約した人を架電する担当（P2-DM-06）
     if (p.callerId) {
