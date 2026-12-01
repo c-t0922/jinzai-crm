@@ -27,9 +27,9 @@ test.describe("DM 配信", () => {
 
     await page.getByTestId("dm-send").click();
     await expect(page.getByText(/3通送信/)).toBeVisible();
-    const [rcp, rcp2] = await sql<{ token: string; contact_id: string; last_name: string }>(
-      "select r.token, r.contact_id, c.last_name from dm_recipients r join contacts c on c.id = r.contact_id where r.campaign_id = $1 and r.status = 'sent' order by r.id limit 2", [campaignId]);
-    expect(rcp && rcp2).toBeTruthy();
+    const [rcp, rcp2, rcp3] = await sql<{ token: string; contact_id: string; last_name: string }>(
+      "select r.token, r.contact_id, c.last_name from dm_recipients r join contacts c on c.id = r.contact_id where r.campaign_id = $1 and r.status = 'sent' order by r.id limit 3", [campaignId]);
+    expect(rcp && rcp2 && rcp3).toBeTruthy();
 
     // 本人（未ログイン）が専用ページを開き、日時を決めずに「電話希望」を送る
     const anon = await browser.newContext();
@@ -65,13 +65,19 @@ test.describe("DM 配信", () => {
     const cp = await cctx.newPage();
     await login(cp, "caller02@example.test", "/dm-live");
     await expect(cp.getByTestId("dm-live-row").filter({ hasText: rcp2.last_name })).toBeVisible();
+    // 画面を開いたまま、別の人が専用ページを開くと、再読み込みしなくても新着として出る（ブラウザから直接取得）
+    const anon2 = await browser.newContext();
+    await (await anon2.newPage()).goto(`/r/${rcp3.token}`);
+    await expect.poll(async () => (await sql<{ opened_at: string | null }>("select opened_at from dm_recipients where token = $1", [rcp3.token]))[0].opened_at).not.toBeNull();
+    await anon2.close();
+    await expect(cp.getByTestId("dm-live-row").filter({ hasText: rcp3.last_name }).filter({ hasText: "新着" })).toBeVisible({ timeout: 25_000 });
     await cp.getByTestId("dm-live-row").filter({ hasText: rcp2.last_name }).first().getByTestId("dm-live-call").click();
     await cp.waitForURL(new RegExp(`/call-center\\?contact=${rcp2.contact_id}`));
     await cctx.close();
 
     await page.reload();
     await expect(page.getByTestId("dm-call-wanted")).toContainText("2");
-    await expect(page.getByTestId("dm-opened")).toContainText("2");
+    await expect(page.getByTestId("dm-opened")).toContainText("3");
     await expect(page.getByText("予約", { exact: true }).first()).toBeVisible();
     await page.getByRole("link", { name: "この人たちで架電リストを作成" }).click();
     await expect(page.locator("#name")).toHaveValue("DM 予約・電話希望・ページを見た人");
