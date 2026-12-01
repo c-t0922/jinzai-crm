@@ -110,6 +110,29 @@ test.describe("DM 配信", () => {
     await expect(page.getByText("「はい、お願いします」")).toBeVisible();
   });
 
+  test("自分あてにテスト送信でき、テスト用ページでは予約が記録されない", async ({ page, browser }) => {
+    await login(page, "admin@example.test", "/dm/new");
+    await page.fill("#dm-test-name", "千葉");
+    await page.fill("#dm-test-to", "090-1234-5678");
+    await page.getByRole("button", { name: "今の文面でテスト送信" }).click();
+    await expect(page.getByText(/テスト送信しました/)).toBeVisible();
+    const [t] = await sql<{ token: string }>("select token from dm_test_links order by created_at desc limit 1");
+    expect(t).toBeTruthy();
+    const before = await sql<{ n: string }>("select count(*) n from dm_recipients where booked_slot is not null");
+
+    const anon = await browser.newContext();
+    const p2 = await anon.newPage();
+    await p2.goto(`/r/${t.token}`);
+    await expect(p2.getByTestId("lp-test-banner")).toBeVisible();
+    await expect(p2.getByTestId("lp-name")).toContainText("千葉");
+    await p2.getByRole("radiogroup", { name: "時間" }).getByRole("radio").and(p2.locator(":enabled")).first().click();
+    await p2.getByTestId("lp-book").click();
+    await expect(p2.getByTestId("lp-booked")).toBeVisible();
+    await anon.close();
+    const after = await sql<{ n: string }>("select count(*) n from dm_recipients where booked_slot is not null");
+    expect(after[0].n).toBe(before[0].n);
+  });
+
   test("無効なリンクは「見つかりません」", async ({ page }) => {
     await page.goto("/r/AAAAAAAAAAAAAAAAAAAAAAAAAA");
     await expect(page.getByText("ページが見つかりません")).toBeVisible();

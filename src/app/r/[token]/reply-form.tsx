@@ -9,7 +9,7 @@ import { bookSlot, markOpened, submitReply } from "./actions";
 
 export type Day = { date: string; slots: { at: string; ok: boolean; left?: number }[] };
 type View = {
-  response: string | null; lastName: string | null; bookedSlot: string | null; careerTiming: string | null;
+  test?: boolean; response: string | null; lastName: string | null; bookedSlot: string | null; careerTiming: string | null;
   expiresAt: string | null; expired: boolean; slots: Day[];
   senderName: string; senderContact: string; senderAddress: string;
 };
@@ -105,6 +105,11 @@ export function ScoutPage({ token, initialMode, view }: { token: string; initial
 
   return (
     <main className="min-h-dvh bg-lp-ivory text-lp-ink">
+      {view.test ? (
+        <p role="note" className="bg-amber-100 px-4 py-2 text-center text-xs font-medium text-amber-900" data-testid="lp-test-banner">
+          テスト送信の確認用ページです（予約・反応は記録されません。お客様にはこの帯は表示されません）
+        </p>
+      ) : null}
       {/* 表紙（招待状） */}
       <section className="relative overflow-hidden bg-lp-ink text-white">
         <div className="pointer-events-none absolute inset-3 rounded-xl border border-lp-gold-line" aria-hidden />

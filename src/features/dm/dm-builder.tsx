@@ -2,7 +2,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Send } from "lucide-react";
+import { FlaskConical, Loader2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
@@ -12,7 +12,7 @@ import { DM_TEMPLATES } from "@/lib/dm-templates";
 import { buildDmSms, SMS_BODY_MAX, smsSegments } from "@/lib/dm-sms";
 import { cn } from "@/lib/utils";
 import { GroupEditor, clean, type Group } from "@/features/call-lists/list-builder";
-import { createCampaign, previewDm, type DmChannel, type DmPreview } from "@/server/domain/dm/actions";
+import { createCampaign, previewDm, sendTestDm, type DmChannel, type DmPreview } from "@/server/domain/dm/actions";
 
 export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, senderName, origin }: { senderOk: boolean; smsSenderOk: boolean; dailyLimit: number; smsDailyLimit: number; senderName: string; origin: string }) {
   const router = useRouter();
@@ -28,6 +28,9 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
   const [body, setBody] = useState(DM_TEMPLATES[0].email);
   const [limit, setLimit] = useState(smsDailyLimit);
   const [pending, start] = useTransition();
+  const [testTo, setTestTo] = useState("");
+  const [testName, setTestName] = useState("");
+  const [testing, startTest] = useTransition();
   const json = JSON.stringify(clean(group));
 
   useEffect(() => {
@@ -138,6 +141,28 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
                 </dl>
               </>
             )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>テスト送信</CardTitle><span className="text-xs text-slate-500">自分あてに1通</span></CardHeader>
+          <CardContent>
+            <form className="space-y-3" onSubmit={(e) => {
+              e.preventDefault();
+              startTest(async () => {
+                const r = await sendTestDm({ channel, to: testTo, lastName: testName, subject, body: isSms ? smsBody : body });
+                if (!r.ok) return void toast.error(r.error);
+                toast.success(r.data.live ? "テストを送信しました。届いたらリンクを開いて確認してください" : "テスト送信しました（開発環境のため実際には届きません）");
+              });
+            }}>
+              <Field label="宛名に使う姓" htmlFor="dm-test-name"><Input id="dm-test-name" required maxLength={20} value={testName} onChange={(e) => setTestName(e.target.value)} placeholder="例：千葉" /></Field>
+              <Field label={isSms ? "送り先の携帯番号" : "送り先のメールアドレス"} htmlFor="dm-test-to" hint="番号・アドレスは保存しません">
+                <Input id="dm-test-to" required type={isSms ? "tel" : "email"} inputMode={isSms ? "tel" : "email"} autoComplete="off" maxLength={200} value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder={isSms ? "090-0000-0000" : "you@example.com"} />
+              </Field>
+              <Button type="submit" variant="outline" className="w-full" disabled={testing || !testTo.trim() || !testName.trim() || !nameOk}>
+                {testing ? <Loader2 className="animate-spin" /> : <FlaskConical />} 今の文面でテスト送信
+              </Button>
+              <p className="text-xs text-slate-500">リンク先は本番と同じ専用ページです。テストなので開封・予約は記録されません（7日で無効）。</p>
+            </form>
           </CardContent>
         </Card>
         <Card>
