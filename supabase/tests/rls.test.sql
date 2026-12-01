@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(131);
+select plan(133);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -303,6 +303,19 @@ reset role;
 
 select ok(contact_name_bad('、、') and contact_name_bad('A') and contact_name_bad('....'), '記号だけ・1文字だけの名前は名前不備');
 select ok(not contact_name_bad('山田 太郎') and not contact_name_bad('Ahmet Rezdar') and not contact_name_bad('ﾔﾏﾀﾞ'), '通常の名前（漢字・ローマ字・半角カナ）は名前不備ではない');
+
+-- ---------- DM の対象者数を速く数える（P2-DM-05）：送信の対象と同じ数になる ----------
+select pg_temp.login('admin@example.test');
+create temp table pv_fast as select dm_preview('{}'::jsonb, 'sms') as sms, dm_preview('{}'::jsonb, 'email') as email;
+select pg_temp.logout();
+create or replace function pg_temp.eligible_count(p_channel text) returns int language plpgsql as $$
+declare n int;
+begin
+  execute format('select count(*) from contacts c where %s', dm_eligible_sql((rule('dm_settings')->>'resend_interval_days')::int, p_channel)) into n;
+  return n;
+end $$;
+select is(((select sms from pv_fast)->>'eligible')::int, pg_temp.eligible_count('sms'), 'SMS の対象者数は送信の対象と同じ数');
+select is(((select email from pv_fast)->>'eligible')::int, pg_temp.eligible_count('email'), 'メールの対象者数は送信の対象と同じ数');
 
 select * from finish();
 rollback;
