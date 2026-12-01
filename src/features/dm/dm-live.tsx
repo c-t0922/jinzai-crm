@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { PhoneCall, RefreshCw } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Bell, BellOff, PhoneCall, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -20,6 +21,13 @@ export type LiveRow = {
 // 自動更新はブラウザから DB の dm_live を直接呼ぶ（権限は DB 側の関数で確認）。
 // 画面ごと作り直すとサーバー（Cloudflare 無料プランの CPU 上限）に負荷がかかり、配信中に全画面がエラーになったため（12/01）
 const REFRESH_SEC = 15;
+// 別のタブ・別のアプリを見ているときも通知のために取りに行く（ブラウザが背面のタブを間引くため実際は 1 分ほど）
+const HIDDEN_REFRESH_SEC = 30;
+
+const RESPONSE_TEXT: Record<string, string> = { call_wanted: "予約・電話希望がありました", replied: "SMS で返信がありました", opened: "専用ページを開きました" };
+
+type NotifyState = "unsupported" | "default" | "granted" | "denied";
+const notifyState = (): NotifyState => (typeof window === "undefined" || !("Notification" in window) ? "unsupported" : (Notification.permission as NotifyState));
 const keyOf = (r: LiveRow) => `${r.id}:${r.activityAt}:${r.response}`;
 const ago = (iso: string, now: number) => {
   const m = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000));
@@ -32,15 +40,35 @@ function Status({ r }: { r: LiveRow }) {
   return <Badge tone="blue">ページを開いた</Badge>;
 }
 
+/** PC の通知（右下のポップアップ）を出す。押すとこのタブに戻り、架電センターでその人を開く */
+function notifyNew(added: LiveRow[], go: (href: string) => void) {
+  if (typeof window === "undefined" || !("Notification" in window) || Notification.permission !== "granted" || !added.length) return;
+  const one = added.length === 1 ? added[0] : null;
+  const n = new Notification(one ? `DMの反応：${one.name}様` : `DMの反応：${added.length}人`, {
+    body: one ? `${RESPONSE_TEXT[one.response] ?? RESPONSE_TEXT.opened}${one.pref ? `（${one.pref}）` : ""}` : added.slice(0, 3).map((r) => `${r.name}様`).join("、") + (added.length > 3 ? " ほか" : ""),
+    tag: "dm-live",
+    requireInteraction: true,
+  });
+  n.onclick = () => {
+    window.focus();
+    if (one) go(`/call-center?contact=${one.contactId}`);
+    n.close();
+  };
+}
+
 /**
  * DM の反応のリアルタイム一覧（P2-DM-10）。表示中は 15 秒ごとに再取得し、新しく来た行を色付けして
- * タブのタイトルに件数を出す（別の作業中でも気づけるように）。発信は架電センターで人が行う。
+ * タブのタイトルに件数を出し、許可されていれば PC に通知する（別の作業中でも気づけるように）。発信は架電センターで人が行う。
  */
 export function DmLive({ rows: initialRows, hours, at: initialAt }: { rows: LiveRow[]; hours: number; at: string }) {
+  const router = useRouter();
   const [pending, start] = useTransition();
   const [{ rows, at }, setData] = useState({ rows: initialRows, at: initialAt });
   const [loadError, setLoadError] = useState(false);
+  const [notify, setNotify] = useState<NotifyState>("unsupported");
   const busy = useRef(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- ブラウザの通知許可の状態を読む（サーバーでは分からない）
+  useEffect(() => { setNotify(notifyState()); }, []);
   // 期間の切り替えなどでサーバーから新しい一覧が来たら置き換える
   // eslint-disable-next-line react-hooks/set-state-in-effect -- サーバーから届いた一覧との同期
   useEffect(() => { setData({ rows: initialRows, at: initialAt }); }, [initialRows, initialAt]);
@@ -57,10 +85,13 @@ export function DmLive({ rows: initialRows, hours, at: initialAt }: { rows: Live
     } else {
       const added = keys.filter((k) => !seen.current!.has(k));
       added.forEach((k) => seen.current!.add(k));
-      if (added.length) setFresh((prev) => new Set([...prev, ...added]));
+      if (added.length) {
+        setFresh((prev) => new Set([...prev, ...added]));
+        notifyNew(rows.filter((r) => added.includes(keyOf(r))), (href) => router.push(href));
+      }
     }
     setNow(new Date(at).getTime());
-  }, [rows, at]);
+  }, [rows, at, router]);
 
   useEffect(() => {
     if (!baseTitle.current) baseTitle.current = document.title;
@@ -84,11 +115,24 @@ export function DmLive({ rows: initialRows, hours, at: initialAt }: { rows: Live
   }, [hours]);
 
   useEffect(() => {
-    const refresh = () => { if (document.visibilityState === "visible") void reload(); };
-    const t = setInterval(refresh, REFRESH_SEC * 1000);
-    document.addEventListener("visibilitychange", refresh);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", refresh); };
+    // 表示中は 15 秒ごと、背面（通知のため）は 30 秒ごと。取得はブラウザ→DB なのでサーバーの負荷はかからない
+    let last = Date.now();
+    const tick = () => {
+      const wait = (document.visibilityState === "visible" ? REFRESH_SEC : HIDDEN_REFRESH_SEC) * 1000;
+      if (Date.now() - last >= wait - 500) { last = Date.now(); void reload(); }
+    };
+    const t = setInterval(tick, REFRESH_SEC * 1000);
+    const onVisible = () => { if (document.visibilityState === "visible") { last = Date.now(); void reload(); } };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", onVisible); };
   }, [reload]);
+
+  const askNotify = async () => {
+    if (!("Notification" in window)) return;
+    const p = await Notification.requestPermission();
+    setNotify(p as NotifyState);
+    if (p === "granted") new Notification("DMの反応の通知をオンにしました", { body: "この画面をタブで開いておくと、反応があったときにお知らせします", tag: "dm-live-test" });
+  };
 
   const notCalled = rows.filter((r) => !r.calledAt).length;
   return (
@@ -101,6 +145,15 @@ export function DmLive({ rows: initialRows, hours, at: initialAt }: { rows: Live
           ))}
         </div>
         {fresh.size ? <button type="button" className="text-xs text-accent-blue underline" onClick={() => setFresh(new Set())}>新着 {fresh.size} 件を確認済みにする</button> : null}
+        {notify === "granted" ? (
+          <span className="inline-flex items-center gap-1 text-xs text-emerald-700" data-testid="dm-notify-on"><Bell className="size-3.5" aria-hidden /> PC に通知します</span>
+        ) : notify === "default" ? (
+          <button type="button" onClick={() => void askNotify()} data-testid="dm-notify" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-white hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Bell className="size-3.5" aria-hidden /> 反応を PC に通知する
+          </button>
+        ) : notify === "denied" ? (
+          <span className="inline-flex items-center gap-1 text-xs text-amber-700" title="アドレス欄の左の鍵マーク →「通知」を「許可」にしてください"><BellOff className="size-3.5" aria-hidden /> 通知がブロックされています（アドレス欄の左のマーク →「通知」を許可）</span>
+        ) : null}
         {loadError ? <span className="text-xs text-rose-600" role="alert">更新できませんでした（自動でやり直します）</span> : null}
         <button type="button" onClick={() => start(() => reload())} className="ml-auto inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-white" aria-label="今すぐ更新">
           <RefreshCw className={cn("size-3.5", pending && "animate-spin")} aria-hidden /> {REFRESH_SEC}秒ごとに自動更新
