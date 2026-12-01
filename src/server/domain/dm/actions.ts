@@ -256,3 +256,68 @@ export async function setupSmsInbound(): Promise<R<{ registered: number; total: 
     return fail(e);
   }
 }
+
+const testSchema = z.object({
+  channel,
+  to: z.string().trim().min(3).max(200),
+  lastName: z.string().trim().min(1).max(20),
+  subject: z.string().trim().max(120),
+  body: z.string().trim().min(1).max(4000),
+});
+
+/** 携帯番号（090-1234-5678 など）を +81 形式にする。携帯以外は null */
+function toMobileE164(v: string) {
+  const d = v.replace(/[^\d+]/g, "");
+  const e = d.startsWith("+81") ? d : d.startsWith("0") ? `+81${d.slice(1)}` : d;
+  return /^\+81[789]0\d{8}$/.test(e) ? e : null;
+}
+
+/**
+ * テスト送信（P2-DM-04）：本番の配信前に、自分の携帯・メールへ同じ文面を 1 通送って届き方を確認する。
+ * リンク先は本番と同じ専用ページだが、テスト用リンクなので開封・予約・反応は記録しない。
+ * 送り先の番号・アドレスは保存もログ出力もしない。
+ */
+export async function sendTestDm(input: z.input<typeof testSchema>): Promise<R<{ live: boolean }>> {
+  try {
+    await authorize("dm.manage");
+    const p = testSchema.parse(input);
+    if (!hasNamePlaceholder(p.body)) throw new AppError("NO_NAME", "本文に宛名 {姓} を入れてください");
+    const supabase = await createSupabaseServer();
+    const { data: rule } = await supabase.from("call_rules").select("value").eq("key", "dm_settings").maybeSingle();
+    const s = (rule?.value ?? {}) as Partial<DmSettings>;
+    const origin = await siteOrigin();
+
+    if (p.channel === "sms") {
+      const phone = toMobileE164(p.to);
+      if (!phone) throw new AppError("BAD_PHONE", "携帯電話の番号（070・080・090）を入力してください");
+      if ([...p.body].length > SMS_BODY_MAX) throw new AppError("TOO_LONG", `SMS の本文は ${SMS_BODY_MAX} 文字までです`);
+      if (!s.sender_name?.trim() || !s.sender_address?.trim() || !s.sender_contact?.trim()) throw new Error("SENDER_NOT_SET");
+      const provider = getSmsProvider();
+      if (!provider) throw new AppError("SMS_NOT_SET", "SMS 送信用の端末（SMS_GATEWAY_ACCOUNTS）が設定されていません");
+      const device = provider.devices()[0];
+      if (!device) throw new AppError("SMS_NOT_SET", "SMS 送信用の端末が見つかりません");
+      const { data: token, error } = await supabase.rpc("dm_test_link_create", { p_last_name: p.lastName });
+      if (error) throw new Error(error.message);
+      const text = buildDmSms({ body: p.body, lastName: p.lastName, senderName: s.sender_name, origin, token: token as string });
+      const r = await provider.send(device.key, phone, text);
+      if (!r.ok) throw new AppError("SEND_FAILED", `送信できませんでした（${r.errorCode}）。端末のアプリが起動しているか確認してください`);
+      return { ok: true, data: { live: provider.live } };
+    }
+
+    const email = z.email().safeParse(p.to);
+    if (!email.success) throw new AppError("BAD_EMAIL", "メールアドレスを確認してください");
+    if (!p.subject) throw new AppError("NO_SUBJECT", "件名を入力してください");
+    const sender = { name: s.sender_name ?? "", email: s.sender_email ?? "", address: s.sender_address ?? "", contact: s.sender_contact ?? "" };
+    if (!senderReady(sender)) throw new Error("SENDER_NOT_SET");
+    const provider = getMailProvider();
+    if (!provider) throw new AppError("MAIL_NOT_SET", "メール送信サービスの鍵（BREVO_API_KEY）が設定されていません");
+    const { data: token, error } = await supabase.rpc("dm_test_link_create", { p_last_name: p.lastName });
+    if (error) throw new Error(error.message);
+    const mail = buildDmEmail({ subject: `【テスト】${p.subject}`, body: p.body, lastName: p.lastName, sender, origin, token: token as string });
+    const r = await provider.send({ name: sender.name, email: sender.email }, { to: email.data, ...mail });
+    if (!r.ok) throw new AppError("SEND_FAILED", `送信できませんでした（${r.errorCode}）`);
+    return { ok: true, data: { live: provider.live } };
+  } catch (e) {
+    return fail(e);
+  }
+}

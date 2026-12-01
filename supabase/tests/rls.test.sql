@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(127);
+select plan(131);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -285,6 +285,16 @@ select is(dm_sms_inbound('testkey_abcdefghijklmnopqrstu', (select phone from sms
 reset role;
 select ok(exists(select 1 from dm_optouts o where o.phone_hash = phone_hash((select phone from sms_ph order by rid desc limit 1))), '配信停止は電話番号で記録される');
 
+select pg_temp.login('pm@example.test');
+create temp table dm_test_tok as select dm_test_link_create('テスト') as token;
+grant select on dm_test_tok to authenticated, anon;
+select ok((select token from dm_test_tok) ~ '^[A-Za-z0-9_-]{20,40}$', 'PM はテスト送信用のリンクを作れる');
+reset role;
+set local role anon;
+select is(dm_reply_view((select token from dm_test_tok))->>'test', 'true', 'テスト用リンクは専用ページをテスト表示で開ける');
+select ok(dm_is_test_token((select token from dm_test_tok)) and not dm_mark_opened((select token from dm_test_tok)), 'テスト用リンクは開封を記録しない');
+select throws_ok('select count(*) from dm_test_links', '42501', null, '匿名はテスト用リンクの一覧を読めない');
+reset role;
 select pg_temp.login('pm@example.test');
 select ok(jsonb_array_length(cl_segment_counts('大阪府')) > 0, 'PM は区分表（雇用形態×年齢）を見られる');
 select is(jsonb_typeof(cl_segment_lists('大阪府')), 'array', 'PM は区分リストの一覧を見られる');

@@ -4,6 +4,12 @@ import { createSupabaseAnon } from "@/lib/supabase/anon";
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{20,40}$/);
 
+/** テスト送信のリンクか（テストでは予約・反応を記録せず、完了表示だけ返す） */
+async function isTest(t: string) {
+  const { data } = await createSupabaseAnon().rpc("dm_is_test_token", { p_token: t });
+  return data === true;
+}
+
 const schema = z.object({
   token,
   response: z.enum(["call_wanted", "not_interested", "opt_out"]),
@@ -14,6 +20,7 @@ const schema = z.object({
 export async function submitReply(input: z.input<typeof schema>): Promise<{ ok: boolean }> {
   const p = schema.safeParse(input);
   if (!p.success) return { ok: false };
+  if (await isTest(p.data.token)) return { ok: true };
   const { data, error } = await createSupabaseAnon().rpc("dm_reply_submit", {
     p_token: p.data.token, p_response: p.data.response, p_preferred: p.data.preferred, p_source: "link",
   });
@@ -45,6 +52,7 @@ export type BookResult = { ok: true; slot: string } | { ok: false; reason: "full
 export async function bookSlot(input: z.input<typeof bookSchema>): Promise<BookResult> {
   const p = bookSchema.safeParse(input);
   if (!p.success) return { ok: false, reason: "invalid" };
+  if (await isTest(p.data.token)) return { ok: true, slot: p.data.slot };
   const { data, error } = await createSupabaseAnon().rpc("dm_book", {
     p_token: p.data.token, p_slot: p.data.slot, p_timing: p.data.timing, p_note: p.data.note || null,
   });
