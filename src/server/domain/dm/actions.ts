@@ -49,6 +49,7 @@ const createSchema = z
     body: z.string().trim().min(1).max(4000),
     limit: z.number().int().min(1).max(10000),
     filter: ruleSchema,
+    callerId: z.uuid().nullish(),
   })
   .refine((v) => (v.channel === "email" ? v.subject.length > 0 : [...v.body].length <= SMS_BODY_MAX))
   // 宛名（姓）は必ず入れる（社長指示 P2-DM-03）
@@ -61,8 +62,27 @@ export async function createCampaign(input: z.input<typeof createSchema>): Promi
     const supabase = await createSupabaseServer();
     const { data, error } = await supabase.rpc("dm_campaign_create", { p_name: p.name, p_subject: p.subject, p_body: p.body, p_filter: p.filter, p_limit: p.limit, p_channel: p.channel });
     if (error) throw new Error(error.message);
+    // 専用ページを開いた人・予約した人を架電する担当（P2-DM-06）
+    if (p.callerId) {
+      const { error: e2 } = await supabase.rpc("dm_campaign_set_caller", { p_campaign: data as string, p_user: p.callerId });
+      if (e2) throw new Error(e2.message);
+    }
     revalidatePath("/dm");
     return { ok: true, data: data as string };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** 配信の架電担当を設定・変更する。既に開いた人などもまとめて割り当て、その人数を返す（P2-DM-06） */
+export async function setCampaignCaller(id: string, userId: string | null): Promise<R<number>> {
+  try {
+    await authorize("dm.manage");
+    const supabase = await createSupabaseServer();
+    const { data, error } = await supabase.rpc("dm_campaign_set_caller", { p_campaign: z.uuid().parse(id), p_user: userId ? z.uuid().parse(userId) : null });
+    if (error) throw new Error(error.message);
+    revalidatePath(`/dm/${id}`);
+    return { ok: true, data: Number(data ?? 0) };
   } catch (e) {
     return fail(e);
   }

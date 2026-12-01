@@ -12,7 +12,10 @@ export const metadata: Metadata = { title: "DM配信を作成" };
 export default async function NewDmPage() {
   await requireUser("dm.manage");
   const supabase = await createSupabaseServer();
-  const { data: rule } = await supabase.from("call_rules").select("value").eq("key", "dm_settings").maybeSingle();
+  const [{ data: rule }, { data: callers }] = await Promise.all([
+    supabase.from("call_rules").select("value").eq("key", "dm_settings").maybeSingle(),
+    supabase.rpc("dm_callers"),
+  ]);
   const s = (rule?.value ?? {}) as Record<string, string | number | undefined>;
   const str = (k: string) => String(s[k] ?? "");
   const ok = senderReady({ name: str("sender_name"), email: str("sender_email"), address: str("sender_address"), contact: str("sender_contact") });
@@ -25,7 +28,8 @@ export default async function NewDmPage() {
       <PageHeader title="DM配信を作成" description="利用許諾が未確認の人・架電禁止の人・配信停止した人・最近送った人は自動で除外されます" />
       <PageBody>
         <DmBuilder senderOk={ok} smsSenderOk={smsOk} dailyLimit={Number(s.daily_limit ?? 300)}
-          smsDailyLimit={Math.max(devices, 1) * Number(s.sms_daily_limit_per_device ?? 100)} senderName={str("sender_name")} origin={origin} />
+          smsDailyLimit={Math.max(devices, 1) * Number(s.sms_daily_limit_per_device ?? 100)} senderName={str("sender_name")} origin={origin}
+          callers={(callers ?? []) as { id: string; name: string }[]} />
       </PageBody>
     </>
   );

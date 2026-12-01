@@ -13,6 +13,7 @@ import { StatTile } from "@/features/kpi/stat-tile";
 import { fmtDateTime, fmtNum, fmtPct, ratio } from "@/lib/format";
 import { CAREER_TIMING_LABEL, DM_RESPONSE_LABEL, PREFERRED_TIME_LABEL, senderReady } from "@/lib/dm-email";
 import { DmSendPanel } from "@/features/dm/dm-send-panel";
+import { DmCallerPanel } from "@/features/dm/dm-caller";
 import { getSmsProvider } from "@/server/integrations/sms";
 import { STATUS_BADGE, type CampaignRow } from "@/features/dm/shared";
 
@@ -29,12 +30,14 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const supabase = await createSupabaseServer();
-  const [{ data: rows }, { data: resp }, { data: rule }, { data: today }, { data: smsTodayRaw }] = await Promise.all([
+  const [{ data: rows }, { data: resp }, { data: rule }, { data: today }, { data: smsTodayRaw }, { data: camp }, { data: callers }] = await Promise.all([
     supabase.rpc("dm_campaign_stats", { p_campaign: id }),
     supabase.rpc("dm_responders", { p_campaign: id, p_limit: 500 }),
     supabase.from("call_rules").select("value").eq("key", "dm_settings").maybeSingle(),
     supabase.rpc("dm_sent_today"),
     supabase.rpc("dm_sms_sent_today"),
+    supabase.from("dm_campaigns").select("caller_id").eq("id", id).maybeSingle(),
+    supabase.rpc("dm_callers"),
   ]);
   const c = ((rows ?? []) as CampaignRow[])[0];
   if (!c) notFound();
@@ -67,6 +70,14 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
           <StatTile label="今は不要" value={c.sent ? fmtNum(c.notInterested) : "未計測"} />
           <StatTile label="配信停止" value={c.sent ? fmtNum(c.optOut) : "未計測"} />
         </div>
+
+        <Card>
+          <CardHeader><CardTitle>ページを開いた人を架電する担当</CardTitle></CardHeader>
+          <CardContent className="space-y-2">
+            <DmCallerPanel id={c.id} callerId={(camp?.caller_id as string | null) ?? null} callers={(callers ?? []) as { id: string; name: string }[]} />
+            <p className="text-xs text-slate-500">専用ページを開いた人・予約した人・SMSで返信した人は、この担当の架電センターに自動で並びます（予約した人は予約時刻から）。</p>
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader><CardTitle>送信</CardTitle><span className="tabular text-xs text-slate-500">今日あと {fmtNum(room)} {isSms ? "件（全端末）" : "通"}送れます</span></CardHeader>

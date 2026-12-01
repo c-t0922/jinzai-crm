@@ -18,6 +18,9 @@ test.describe("DM 配信", () => {
     await expect(page.getByTestId("dm-eligible")).not.toHaveText("—");
     await page.fill("#dm-cname", "E2E 東京");
     await page.fill("#dm-max", "3");
+    // 開いた人・予約した人を架電する担当（P2-DM-06）
+    const [caller] = await sql<{ id: string }>("select id from users where email = 'caller02@example.test'");
+    await page.selectOption("#dm-caller", caller.id);
     await page.getByRole("button", { name: /3 人で配信を作成/ }).click();
     await page.waitForURL(/\/dm\/[0-9a-f-]{36}$/);
     const campaignId = page.url().split("/").pop()!;
@@ -43,8 +46,13 @@ test.describe("DM 配信", () => {
     await p2.getByRole("radiogroup", { name: "時間" }).getByRole("radio").and(p2.locator(":enabled")).first().click();
     await p2.getByTestId("lp-book").click();
     await expect(p2.getByTestId("lp-booked")).toContainText("ご予約を承りました");
+    await expect(p2.getByTestId("lp-add-calendar")).toHaveAttribute("href", /calendar\.google\.com\/calendar\/render\?action=TEMPLATE/);
     await anon.close();
     await expect.poll(async () => (await sql<{ booked_slot: string | null; opened_at: string | null }>("select booked_slot, opened_at from dm_recipients where token = $1", [rcp2.token]))[0].booked_slot).not.toBeNull();
+
+    // 開いた・予約した 2 人は担当に割り当てられ、架電センターに並ぶ
+    await expect.poll(async () => (await sql<{ n: number }>(
+      "select count(*)::int as n from assignments where released_at is null and user_id = $1 and contact_id = any($2::uuid[])", [caller.id, [rcp.contact_id, rcp2.contact_id]]))[0].n).toBe(2);
 
     await page.reload();
     await expect(page.getByTestId("dm-call-wanted")).toContainText("2");
