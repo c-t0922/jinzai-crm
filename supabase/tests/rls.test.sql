@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(141);
+select plan(146);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -236,6 +236,10 @@ select ok(not dm_mark_opened('AAAAAAAAAAAAAAAAAAAAAAAA'), '存在しないトー
 select is(dm_book((select token from dm_tok order by token limit 1), (select at from dm_slot), 'within_3m', '土日休み希望')->>'ok', 'true', '本人はカレンダーから電話の日時を予約できる');
 select is(dm_book((select token from dm_tok order by token desc limit 1), (select at from dm_slot))->>'reason', 'full', '1 枠の人数を超える予約はできない');
 select is(dm_book((select token from dm_tok order by token limit 1), (select at from dm_slot) + interval '1 minute')->>'reason', 'full', '受付枠にない日時は予約できない');
+select is(dm_meet_target((select token from dm_tok order by token limit 1), 'https://evil.example/abc-defg-hij'), null, 'Meet 以外の URL では送り先を返さない');
+select is(dm_meet_target((select token from dm_tok order by token limit 1), 'https://meet.google.com/abc-defg-hij')->>'test', 'false', '予約した人の Meet の URL を記録し、送り先を返す');
+select is(dm_meet_target((select token from dm_tok order by token limit 1), 'https://meet.google.com/abc-defg-hij'), null, '同じ予約に Meet の URL を 2 回は送らない');
+select is(dm_reply_view((select token from dm_tok order by token limit 1))->>'meetUrl', 'https://meet.google.com/abc-defg-hij', '専用ページに Meet の URL が出る');
 select throws_ok('select count(*) from dm_recipients', '42501', null, '匿名は DM の送信先を読めない');
 reset role;
 
@@ -294,6 +298,7 @@ set local role anon;
 select is(dm_reply_view((select token from dm_test_tok))->>'test', 'true', 'テスト用リンクは専用ページをテスト表示で開ける');
 select ok(dm_is_test_token((select token from dm_test_tok)) and not dm_mark_opened((select token from dm_test_tok)), 'テスト用リンクは開封を記録しない');
 select throws_ok('select count(*) from dm_test_links', '42501', null, '匿名はテスト用リンクの一覧を読めない');
+select is(dm_meet_target((select token from dm_test_tok), 'https://meet.google.com/abc-defg-hij', now()), null, '送り先のないテスト用リンクには Meet の URL を送らない');
 reset role;
 select pg_temp.login('pm@example.test');
 select ok(jsonb_array_length(cl_segment_counts('大阪府')) > 0, 'PM は区分表（雇用形態×年齢）を見られる');

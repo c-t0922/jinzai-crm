@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "特別なご案内", robots: { index
 export const dynamic = "force-dynamic";
 
 type View = {
-  test?: boolean; response: string | null; preferredTime: string | null; lastName: string | null; bookedSlot: string | null; careerTiming: string | null;
+  test?: boolean; response: string | null; preferredTime: string | null; lastName: string | null; bookedSlot: string | null; careerTiming: string | null; meetUrl?: string | null;
   expiresAt: string | null; expired: boolean; slots: Day[];
   senderName: string; senderContact: string; senderAddress: string;
 } | null;
