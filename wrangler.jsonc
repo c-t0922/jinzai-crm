@@ -13,5 +13,8 @@
   // 公開 URL：https://iegao-jinzai-crm.<アカウントのサブドメイン>.workers.dev
   "workers_dev": true,
   "preview_urls": true,
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // 日本からのアクセスが海外の拠点（例：シアトル）で処理されることがあるため、
+  // DB（Supabase）に近い場所で動かして、1 回ごとの DB との往復を短くする（無料プランで使える）
+  "placement": { "mode": "smart" }
 }

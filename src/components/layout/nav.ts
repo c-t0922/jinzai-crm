@@ -13,6 +13,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/dashboard", label: "ホーム", icon: "LayoutDashboard", perm: "dashboard.view" },
       { href: "/call-center", label: "架電センター", icon: "PhoneCall", perm: "callcenter.use" },
+      { href: "/dm-live", label: "DMの反応", icon: "BellRing", perm: "callcenter.use" },
       { href: "/contacts", label: "顧客一覧", icon: "Users", perm: "contacts.view" },
       { href: "/call-lists", label: "架電リスト管理", icon: "ListChecks", perm: "calllists.manage" },
       { href: "/dm", label: "DM配信（メール・SMS）", icon: "Mail", perm: "dm.manage" },

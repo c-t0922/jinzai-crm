@@ -60,6 +60,15 @@ test.describe("DM 配信", () => {
     await expect.poll(async () => (await sql<{ n: number }>(
       "select count(*)::int as n from assignments where released_at is null and user_id = $1 and contact_id = any($2::uuid[])", [caller.id, [rcp.contact_id, rcp2.contact_id]]))[0].n).toBe(2);
 
+    // 担当の架電者は「DMの反応（リアルタイム）」で開いた人を見て、架電センターへ進める（P2-DM-10）
+    const cctx = await browser.newContext();
+    const cp = await cctx.newPage();
+    await login(cp, "caller02@example.test", "/dm-live");
+    await expect(cp.getByTestId("dm-live-row").filter({ hasText: rcp2.last_name })).toBeVisible();
+    await cp.getByTestId("dm-live-row").filter({ hasText: rcp2.last_name }).first().getByTestId("dm-live-call").click();
+    await cp.waitForURL(new RegExp(`/call-center\\?contact=${rcp2.contact_id}`));
+    await cctx.close();
+
     await page.reload();
     await expect(page.getByTestId("dm-call-wanted")).toContainText("2");
     await expect(page.getByTestId("dm-opened")).toContainText("2");
