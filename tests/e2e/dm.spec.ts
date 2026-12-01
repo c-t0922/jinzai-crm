@@ -62,8 +62,23 @@ test.describe("DM 配信", () => {
 
     // 担当の架電者は「DMの反応（リアルタイム）」で開いた人を見て、架電センターへ進める（P2-DM-10）
     const cctx = await browser.newContext();
+    // PC の通知を記録するだけの差し替え（ブラウザの通知許可ダイアログは自動テストで押せないため）
+    await cctx.addInitScript(() => {
+      const w = window as unknown as { __notes: string[]; Notification: unknown };
+      w.__notes = [];
+      class FakeNotification {
+        static permission = "default";
+        static requestPermission() { FakeNotification.permission = "granted"; return Promise.resolve("granted"); }
+        onclick: (() => void) | null = null;
+        constructor(title: string) { w.__notes.push(title); }
+        close() {}
+      }
+      w.Notification = FakeNotification;
+    });
     const cp = await cctx.newPage();
     await login(cp, "caller02@example.test", "/dm-live");
+    await cp.getByTestId("dm-notify").click();
+    await expect(cp.getByTestId("dm-notify-on")).toBeVisible();
     await expect(cp.getByTestId("dm-live-row").filter({ hasText: rcp2.last_name })).toBeVisible();
     // 画面を開いたまま、別の人が専用ページを開くと、再読み込みしなくても新着として出る（ブラウザから直接取得）
     const anon2 = await browser.newContext();
@@ -71,6 +86,7 @@ test.describe("DM 配信", () => {
     await expect.poll(async () => (await sql<{ opened_at: string | null }>("select opened_at from dm_recipients where token = $1", [rcp3.token]))[0].opened_at).not.toBeNull();
     await anon2.close();
     await expect(cp.getByTestId("dm-live-row").filter({ hasText: rcp3.last_name }).filter({ hasText: "新着" })).toBeVisible({ timeout: 25_000 });
+    await expect.poll(() => cp.evaluate(() => (window as unknown as { __notes: string[] }).__notes.join("|"))).toContain(`DMの反応：${rcp3.last_name}`);
     await cp.getByTestId("dm-live-row").filter({ hasText: rcp2.last_name }).first().getByTestId("dm-live-call").click();
     await cp.waitForURL(new RegExp(`/call-center\\?contact=${rcp2.contact_id}`));
     await cctx.close();
