@@ -11,13 +11,13 @@ export const appBrandSchema = z.object({
 });
 export type AppBrand = z.infer<typeof appBrandSchema>;
 
-export const DEFAULT_BRAND: AppBrand = { name: "エール", tagline: "人の未来に、エールを。", mark: "エ" };
+export const DEFAULT_BRAND: AppBrand = { name: "スカウトスケバン", tagline: "いい人材、見逃さない。", mark: "ス" };
 
 /** 名前の候補（設定画面でワンタップで試せる） */
 export const BRAND_IDEAS: (AppBrand & { why: string })[] = [
-  { ...DEFAULT_BRAND, why: "電話もDMも、相手の次の一歩を応援する仕事。かける側も元気が出る名前" },
+  { ...DEFAULT_BRAND, why: "社長が決めた名前（2026-12-03）。強気にスカウトしていく" },
+  { name: "エール", tagline: "人の未来に、エールを。", mark: "エ", why: "電話もDMも、相手の次の一歩を応援する仕事。かける側も元気が出る名前" },
   { name: "ヒトガオ", tagline: "人の笑顔をつなぐ", mark: "ヒ", why: "IEGAO（家の笑顔）の人材版。会社名とつながる" },
-  { name: "スカウト番長", tagline: "今日もいい人、見つけよう", mark: "番", why: "ちょっと面白く、毎日開きたくなる名前" },
 ];
 
 export function parseBrand(v: unknown): AppBrand {
