@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { headers } from "next/headers";
 import { Dela_Gothic_One } from "next/font/google";
 import { Toaster } from "sonner";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
@@ -10,6 +11,8 @@ import "./globals.css";
 const brandFont = Dela_Gothic_One({ weight: "400", subsets: ["latin"], display: "swap", preload: false, variable: "--font-brand-face" });
 
 export async function generateMetadata(): Promise<Metadata> {
+  // お客様向けの専用ページ（/r/）は題名を各ページで決めるので、設定の読み込み（DB 往復）を省く
+  if ((await headers()).get("x-lp")) return { robots: { index: false, follow: false } };
   // アプリ名は管理者設定で変えられる（タブの題名にも反映）
   const { name } = await getBrand();
   return {

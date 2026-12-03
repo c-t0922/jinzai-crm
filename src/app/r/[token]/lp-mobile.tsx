@@ -5,7 +5,7 @@ import { ArrowRight, ArrowUpRight, CalendarCheck2, Check, Loader2, Phone, Video,
 import { cn } from "@/lib/utils";
 import { PREFERRED_TIME_LABEL } from "@/lib/dm-email";
 import { bookSlot, markOpened, submitReply } from "./actions";
-import { lpFontVars } from "../fonts";
+import { preload } from "react-dom";
 import "./lp-motion.css";
 
 /**
@@ -37,8 +37,8 @@ const NOTE = "※年収アップを保証するものではありません。";
  *  ② 黒×ライム（ポスターのような極太ゴシック＋縦長の数字）
  */
 const THEME: Record<LpVariant, React.CSSProperties> = {
-  1: { "--bg": "#f3f0e8", "--fg": "#141414", "--muted": "#5c5a54", "--accent": "#e2390f", "--accent-fg": "#ffffff", "--soft": "#e8e4d8", "--line": "#d5d0c2", "--sheet": "#faf8f3", "--head": "var(--font-lp-serif), 'Hiragino Mincho ProN', serif" } as React.CSSProperties,
-  2: { "--bg": "#0c0c0b", "--fg": "#f4f4ef", "--muted": "#9d9d95", "--accent": "#d4ff3a", "--accent-fg": "#0c0c0b", "--soft": "#1a1a18", "--line": "#2b2b28", "--sheet": "#151513", "--head": "var(--font-lp-sans), 'Hiragino Sans', sans-serif" } as React.CSSProperties,
+  1: { "--bg": "#f3f0e8", "--fg": "#141414", "--muted": "#5c5a54", "--accent": "#e2390f", "--accent-fg": "#ffffff", "--soft": "#e8e4d8", "--line": "#d5d0c2", "--sheet": "#faf8f3", "--head": "'LP Serif', 'Hiragino Mincho ProN', 'Yu Mincho', serif" } as React.CSSProperties,
+  2: { "--bg": "#0c0c0b", "--fg": "#f4f4ef", "--muted": "#9d9d95", "--accent": "#d4ff3a", "--accent-fg": "#0c0c0b", "--soft": "#1a1a18", "--line": "#2b2b28", "--sheet": "#151513", "--head": "'LP Sans', 'Hiragino Sans', 'Noto Sans JP', sans-serif" } as React.CSSProperties,
 };
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
 const jst = (iso: string) => {
@@ -63,7 +63,7 @@ function googleCalendarUrl(at: string, sender: string, meetUrl: string | null) {
 }
 
 const head = "[font-family:var(--head)]";
-const num = "[font-family:var(--font-lp-num),var(--head)]";
+const num = "[font-family:'LP_Num',var(--head)]";
 
 const iv = (i: number, d?: string) => ({ "--i": i, ...(d ? { "--d": d } : {}) }) as React.CSSProperties;
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -138,6 +138,7 @@ function Reels({ value }: { value: string }) {
           const col = c++;
           return (
             <span key={i} className="lp-reel">
+              <span className="invisible">{ch}</span>
               <span style={{ "--n": 10 + Number(ch), "--c": col } as React.CSSProperties}>
                 {Array.from({ length: 20 }, (_, k) => <span key={k}>{k % 10}</span>)}
               </span>
@@ -184,10 +185,10 @@ function Stats({ v }: { v: LpVariant }) {
 function Staff({ v }: { v: LpVariant }) {
   if (v === 1) {
     return (
-      <section className="lp-reveal relative grid grid-cols-[auto_1fr] items-start gap-5 px-5 py-9" aria-labelledby="lp-staff">
-        <h2 id="lp-staff" className="lp-wipe flex flex-col items-start gap-1.5 [writing-mode:vertical-rl]">
-          <span className="text-[12px] font-bold tracking-[0.3em] text-[var(--accent)]">面談担当・</span>
-          <span className={cn(head, "text-[clamp(64px,20vw,84px)] leading-[0.95]")}>西島</span>
+      <section className="lp-reveal relative grid grid-cols-[auto_1fr] items-start gap-5 px-5 pb-10 pt-4" aria-labelledby="lp-staff">
+        <h2 id="lp-staff" aria-label="面談担当・西島" className="lp-wipe flex flex-row-reverse items-start gap-2">
+          <span aria-hidden className="flex flex-col items-center gap-[3px] pt-1 text-[12px] font-bold leading-none text-[var(--accent)]">{[..."面談担当・"].map((c, i) => <span key={i}>{c}</span>)}</span>
+          <span className={cn(head, "block text-[clamp(64px,20vw,84px)] leading-none [inline-size:max-content] [writing-mode:vertical-rl]")}>西島</span>
         </h2>
         <div className="min-w-0 border-l-2 border-[color:var(--fg)]! pl-4 pt-1">
           <p className={cn(head, "text-[clamp(20px,6vw,24px)] leading-[1.35]")}>20代で<br />不動産会社の<br /><span className="lp-mark text-[var(--accent-fg)]">役員に昇格。</span></p>
@@ -267,6 +268,9 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const opened = useRef(false);
+  // 見出しの書体（約 30KB）を最初に読み込む。LP① は明朝だけ、LP② はゴシックと数字だけ
+  if (v === 1) preload("/lp/lp-serif.v1.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+  else { preload("/lp/lp-sans.v1.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" }); preload("/lp/lp-num.v1.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" }); }
   const mainRef = useRef<HTMLElement>(null);
 
   // スクロールで見えた要素を順に出す（動きを減らす設定の端末では何もしない）
@@ -332,7 +336,7 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
   const honor = view.lastName ? `${view.lastName}様` : null;
 
   return (
-    <main ref={mainRef} style={THEME[v]} className={cn(lpFontVars, v === 1 ? "lp-grain-dark" : "lp-grain-light", "min-h-dvh w-full overflow-x-hidden bg-[var(--bg)] text-[var(--fg)] [overflow-wrap:anywhere] [word-break:auto-phrase]")} data-lp-variant={v}>
+    <main ref={mainRef} style={THEME[v]} className={cn(v === 1 ? "lp-grain-dark" : "lp-grain-light", "min-h-dvh w-full overflow-x-hidden bg-[var(--bg)] text-[var(--fg)] [overflow-wrap:anywhere] [word-break:auto-phrase]")} data-lp-variant={v}>
       <div aria-hidden className="lp-progress fixed inset-x-0 top-0 z-50 h-[3px] bg-[var(--accent)]" />
       <div className={cn("mx-auto w-full max-w-[480px]", showCta && "pb-[calc(96px+env(safe-area-inset-bottom))]")}>
         {view.test || demo ? (
@@ -386,7 +390,7 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
             {/* LP① 特別オファー型：方眼紙に右上がりの線、回るバッジ、跳ね続ける「まだ上がる」 */}
             <section data-anim className="relative px-5 pb-7 pt-5" aria-labelledby="lp-title">
               <div aria-hidden className="lp-gridpaper pointer-events-none absolute inset-0" />
-              <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-[22%] h-[36%] w-full overflow-visible opacity-30">
+              <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-[22%] h-[36%] w-full overflow-visible opacity-[0.22]">
                 <polyline className="lp-draw" pathLength={1} points="0,96 14,84 26,90 42,62 56,70 72,38 86,44 100,6" fill="none" stroke="var(--accent)" strokeWidth={3} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
               </svg>
               <Badge ring="1" text="無料キャリア面談・オンライン・30分・" center={<span className={cn(head, "text-[22px]")}>無料</span>}
@@ -412,8 +416,10 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
               aClass={cn(head, "relative z-[1] bg-[var(--accent)] py-3 text-[26px] leading-none text-[var(--accent-fg)]")}
               bClass="bg-[var(--fg)] py-2.5 text-[15px] font-bold leading-none text-[var(--bg)]" />
             <Staff v={v} />
-            <section data-anim className="relative overflow-hidden bg-[var(--fg)] px-5 pb-9 pt-12 text-[var(--bg)]">
-              <span aria-hidden className={cn(head, "lp-parallax pointer-events-none absolute -right-6 top-2 select-none text-[clamp(170px,52vw,220px)] leading-none text-transparent [-webkit-text-stroke:1.5px_var(--accent)] opacity-50")}>上</span>
+            <section data-anim className="relative overflow-hidden bg-[var(--fg)] px-5 pb-9 pt-24 text-[var(--bg)]">
+              <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-6 h-[56px] w-full overflow-visible opacity-70">
+                <polyline className="lp-draw" pathLength={1} points="0,92 18,78 30,84 48,52 62,60 80,24 100,2" fill="none" stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+              </svg>
               <h2 className={cn(head, "lp-reveal relative whitespace-nowrap text-[clamp(23px,7.3vw,33px)] leading-[1.35]")}>年収を上げたい方だけ、<br /><span className="text-[var(--accent)]">お申し込み</span>ください。</h2>
               <button type="button" onClick={() => setSheet(true)} className={cn(ctaClass, "lp-cta-fx lp-reveal relative mt-7 focus-visible:ring-[var(--bg)] focus-visible:ring-offset-[var(--fg)]")} style={iv(0, "150ms")}>
                 {CTA_LABEL}<ArrowRight className="size-5 shrink-0" aria-hidden />
@@ -453,7 +459,7 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
               bClass="bg-[var(--fg)] py-2.5 text-[15px] font-bold leading-none text-[var(--bg)]" />
             <Staff v={v} />
             <section data-anim className="relative overflow-hidden border-t border-[color:var(--line)]! px-5 pb-9 pt-12">
-              <span aria-hidden className={cn(num, "lp-parallax pointer-events-none absolute -right-4 -top-6 select-none text-[clamp(200px,62vw,260px)] leading-none text-transparent [-webkit-text-stroke:1.5px_var(--accent)] opacity-30")}>?</span>
+              <span aria-hidden className={cn(num, "lp-parallax pointer-events-none absolute -right-8 top-0 select-none text-[clamp(200px,62vw,260px)] leading-none text-transparent [-webkit-text-stroke:1.5px_var(--accent)] opacity-[0.18]")}>?</span>
               <h2 className={cn(head, "lp-reveal relative whitespace-nowrap text-[clamp(25px,8vw,36px)] leading-[1.3]")}>今のままでいいのか。<br /><span className="text-[var(--accent)]">一度だけ、<br />確認してください。</span></h2>
               <button type="button" onClick={() => setSheet(true)} className={cn(ctaClass, "lp-cta-fx lp-reveal relative mt-7")} style={iv(0, "150ms")}>
                 {CTA_LABEL}<ArrowRight className="size-5 shrink-0" aria-hidden />
