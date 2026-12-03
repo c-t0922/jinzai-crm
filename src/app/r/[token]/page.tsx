@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { createSupabaseAnon } from "@/lib/supabase/anon";
 import { DM_MEETING_MINUTES, freeSlots } from "@/lib/dm-booking";
 import { getStaffBusy } from "@/server/domain/dm/staff-busy";
-import { ScoutPage, type Day } from "./reply-form";
+import { MobileLp, type Day, type LpView } from "./lp-mobile";
 
 /**
  * 予約枠から、担当者（西島さん）の Google カレンダーで埋まっている時間を除く（P2-DM-15）。
@@ -16,35 +16,31 @@ async function availableSlots(days: Day[]): Promise<Day[]> {
   return r.ok ? freeSlots(days, r.busy) : days;
 }
 
-export const metadata: Metadata = { title: { absolute: "特別なご案内" }, robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: { absolute: "無料キャリア面談のご案内" }, robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-type View = {
-  test?: boolean; response: string | null; preferredTime: string | null; lastName: string | null; bookedSlot: string | null; careerTiming: string | null; meetUrl?: string | null;
-  expiresAt: string | null; expired: boolean; slots: Day[];
-  senderName: string; senderContact: string; senderAddress: string;
-} | null;
-
 /**
- * DM（SMS・メール）のリンク先＝お一人ずつの専用ページ（未ログイン）。宛名は姓だけを表示する。
+ * DM（SMS・メール）のリンク先＝お一人ずつの専用ページ（未ログイン・スマホ専用、P2-DM-16）。宛名は姓だけを表示する。
+ * デザインは配信で選んだもの（1=特別オファー型、2=問いかけ型）。?v=1 / ?v=2 で見比べられる（見た目だけ）。
  * 開封はページが画面で表示されたとき（JavaScript）に記録し、リンクの先読みでは記録しない。
  */
-export default async function ReplyPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ a?: string }> }) {
+export default async function ReplyPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ a?: string; v?: string }> }) {
   const { token } = await params;
-  const { a } = await searchParams;
+  const { a, v } = await searchParams;
   const valid = /^[A-Za-z0-9_-]{20,40}$/.test(token);
   const { data } = valid ? await createSupabaseAnon().rpc("dm_reply_view", { p_token: token }) : { data: null };
-  const view = data as View;
+  const view = data as (LpView & { slots: Day[] }) | null;
   if (!view) {
     return (
-      <main className="min-h-dvh bg-surface px-4 py-10">
-        <div className="mx-auto w-full max-w-md rounded-xl border border-border bg-white p-6 shadow-card">
-          <h1 className="text-lg font-semibold">ページが見つかりません</h1>
+      <main className="min-h-dvh bg-white px-5 py-12">
+        <div className="mx-auto w-full max-w-md">
+          <h1 className="text-lg font-bold">ページが見つかりません</h1>
           <p className="mt-2 text-sm text-slate-600">リンクが正しくないか、期限が切れています。お手数ですが、メッセージに記載の問い合わせ先までご連絡ください。</p>
         </div>
       </main>
     );
   }
+  const variant = v === "1" || v === "2" ? (Number(v) as 1 | 2) : view.variant === 2 ? 2 : 1;
   const slots = view.expired ? Promise.resolve(view.slots) : availableSlots(view.slots);
-  return <ScoutPage token={token} initialMode={a === "stop" ? "stop" : "reply"} view={view} slots={slots} />;
+  return <MobileLp variant={variant} token={token} initialMode={a === "stop" ? "stop" : "reply"} view={view} slots={slots} />;
 }

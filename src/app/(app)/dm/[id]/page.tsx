@@ -14,6 +14,7 @@ import { fmtDateTime, fmtNum, fmtPct, ratio } from "@/lib/format";
 import { CAREER_TIMING_LABEL, DM_RESPONSE_LABEL, PREFERRED_TIME_LABEL, senderReady } from "@/lib/dm-email";
 import { DmSendPanel } from "@/features/dm/dm-send-panel";
 import { DmCallerPanel } from "@/features/dm/dm-caller";
+import { DmLpVariant } from "@/features/dm/dm-lp-variant";
 import { getSmsProvider } from "@/server/integrations/sms";
 import { DmStatusBadge, type CampaignRow } from "@/features/dm/shared";
 import { DmExtendButton } from "@/features/dm/dm-extend-button";
@@ -39,7 +40,7 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
     supabase.from("call_rules").select("value").eq("key", "dm_settings").maybeSingle(),
     supabase.rpc("dm_sent_today"),
     supabase.rpc("dm_sms_sent_today"),
-    supabase.from("dm_campaigns").select("caller_id").eq("id", id).maybeSingle(),
+    supabase.from("dm_campaigns").select("caller_id, lp_variant").eq("id", id).maybeSingle(),
     supabase.rpc("dm_callers"),
     supabase.rpc("dm_campaign_rounds", { p_campaign: id }),
   ]);
@@ -140,6 +141,13 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
           <CardContent className="space-y-2">
             <DmCallerPanel id={c.id} callerId={(camp?.caller_id as string | null) ?? null} callers={(callers ?? []) as { id: string; name: string }[]} />
             <p className="text-xs text-slate-500">専用ページを開いた人・予約した人・SMSで返信した人は、この担当の架電センターに自動で並びます（予約した人は予約時刻から）。</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle>専用ページのデザイン</CardTitle></CardHeader>
+          <CardContent>
+            <DmLpVariant id={c.id} variant={(camp?.lp_variant as number | null) === 2 ? 2 : 1} />
           </CardContent>
         </Card>
 
