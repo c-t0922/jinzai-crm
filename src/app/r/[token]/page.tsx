@@ -16,7 +16,7 @@ async function availableSlots(days: Day[]): Promise<Day[]> {
   return r.ok ? freeSlots(days, r.busy) : days;
 }
 
-export const metadata: Metadata = { title: "特別なご案内", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: { absolute: "特別なご案内" }, robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 type View = {
