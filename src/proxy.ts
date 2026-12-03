@@ -4,6 +4,15 @@ import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
 /** セッションの更新と未ログイン時のリダイレクト（楽観的チェック。本チェックは各ページ・API・RLS） */
 export async function proxy(request: NextRequest) {
+  // 引っ越し後の旧 URL（Cloudflare workers.dev）：すべてのページを新しい URL の同じパスへ転送する。
+  // 配信済みの DM のリンク（/r/…）も切れない。新サーバーでは REDIRECT_TO_ORIGIN を設定しない。
+  const moveTo = process.env.REDIRECT_TO_ORIGIN;
+  if (moveTo && /^https:\/\/[a-z0-9.-]+$/i.test(moveTo)) {
+    const { pathname, search } = request.nextUrl;
+    return NextResponse.redirect(`${moveTo}${pathname}${search}`, 308);
+  }
+  // 死活監視用（ログイン不要。DB への疎通も確認する）
+  if (request.nextUrl.pathname === "/api/health") return NextResponse.next();
   let response = NextResponse.next({ request });
   const supabase = createServerClient(supabaseUrl(), supabaseAnonKey(), {
     cookies: {

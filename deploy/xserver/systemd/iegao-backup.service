@@ -1,0 +1,7 @@
+[Unit]
+Description=IEGAO CRM 毎晩のバックアップ
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/iegao/repo/deploy/xserver/backup.sh
