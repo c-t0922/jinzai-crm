@@ -112,7 +112,6 @@ export async function setCampaignStatus(id: string, status: "ready" | "paused" |
   }
 }
 
-<<<<<<< HEAD
 /** 条件に合う、まだ対象に入っていない人を配信の対象に追加する（配信完了なら配信中に戻す）。追加した人数を返す */
 export async function extendCampaign(id: string): Promise<R<number>> {
   try {
@@ -131,8 +130,6 @@ export async function extendCampaign(id: string): Promise<R<number>> {
   }
 }
 
-=======
->>>>>>> 0795a5c9724e5c48738a56e8231b47186602927d
 /** 送信に失敗した人を未送信に戻す（次の追加配信で再送される）。結果不明・3 回失敗した人は戻さない。戻した人数を返す */
 export async function retryFailed(id: string): Promise<R<number>> {
   try {
