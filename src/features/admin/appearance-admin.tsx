@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, GripVertical, Plus, RotateCcw, Trash2 } from "lucid
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { BrandMark, BrandName } from "@/components/layout/brand-mark";
 import { BRAND_IDEAS, type AppBrand } from "@/lib/app-brand";
 import { NAV, defaultNavLayout, type NavItem, type NavLayout } from "@/components/layout/nav";
 import { updateBrand, updateNavLayout } from "@/server/domain/admin/appearance-actions";
@@ -83,8 +84,8 @@ export function BrandForm({ brand, editable }: { brand: AppBrand; editable: bool
         <div aria-hidden className="self-start rounded-lg bg-nav p-3 text-white">
           <p className="mb-2 text-[10px] text-slate-400">見え方</p>
           <div className="flex items-center gap-2">
-            <span className="grid size-7 shrink-0 place-items-center rounded-md bg-white text-xs font-bold text-primary">{v.mark || "?"}</span>
-            <span className="truncate text-sm font-semibold tracking-wide">{v.name || "（名前）"}</span>
+            <BrandMark mark={v.mark || "?"} />
+            <BrandName name={v.name || "（名前）"} className="text-[15px]" />
           </div>
           {v.tagline ? <p className="mt-2 text-[11px] text-slate-300">{v.tagline}</p> : null}
         </div>

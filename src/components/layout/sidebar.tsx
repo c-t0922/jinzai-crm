@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { can, type Role } from "@/lib/permissions";
 import { MOBILE_TABS, type NavGroup, type NavItem } from "./nav";
 import type { AppBrand } from "@/lib/app-brand";
+import { BrandMark, BrandName } from "./brand-mark";
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   LayoutDashboard, PhoneCall, Users, ListChecks, CalendarCheck, CalendarDays, CheckSquare, UserRound, MessagesSquare, Briefcase, Building2, KanbanSquare, JapaneseYen, LineChart, Trophy, ListOrdered, Clock, Route, UserCog, UsersRound, Target, Database, Globe, Headphones, FileText, SlidersHorizontal, ShieldCheck, ScrollText, Upload, Mail, BellRing, Palette, Circle,
@@ -87,8 +88,8 @@ function NavList({ nav, roles, collapsed, onNavigate }: { nav: NavGroup[]; roles
 function Brand({ brand, collapsed }: { brand: AppBrand; collapsed: boolean }) {
   return (
     <Link href="/dashboard" className={cn("flex h-12 items-center gap-2 border-b border-white/10 px-3", collapsed && "justify-center px-0")} aria-label={`${brand.name}（ホームへ）`} title={brand.tagline || undefined}>
-      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-white text-xs font-bold text-primary">{brand.mark}</span>
-      {!collapsed ? <span className="truncate text-sm font-semibold tracking-wide">{brand.name}</span> : null}
+      <BrandMark mark={brand.mark} />
+      {!collapsed ? <BrandName name={brand.name} className="text-[15px]" /> : null}
     </Link>
   );
 }

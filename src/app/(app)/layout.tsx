@@ -3,19 +3,11 @@ import { GlobalSearch } from "@/components/layout/global-search";
 import { can } from "@/lib/permissions";
 import { IdleLogout, UserMenu } from "@/components/layout/user-menu";
 import { requireUser } from "@/server/auth/session";
-import { createSupabaseServer } from "@/lib/supabase/server";
-import { getBrand, getNav } from "@/server/settings/app-settings";
+import { getAutoLogoutMinutes, getBrand, getNav } from "@/server/settings/app-settings";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createSupabaseServer();
-  // ユーザー情報と設定を並行で取得（DB との往復を 1 回分減らす）
-  const [me, { data: rule }, nav, brand] = await Promise.all([
-    requireUser(),
-    supabase.from("call_rules").select("value").eq("key", "auto_logout_minutes").maybeSingle(),
-    getNav(),
-    getBrand(),
-  ]);
-  const idle = Number(rule?.value ?? 0);
+  // ユーザー情報と設定（アプリ名・メニューの並び・自動ログアウト）を並行で取得。設定は 1 回の問い合わせ
+  const [me, nav, brand, idle] = await Promise.all([requireUser(), getNav(), getBrand(), getAutoLogoutMinutes()]);
   return (
     <div className="flex h-dvh overflow-hidden">
       <Sidebar roles={me.roles} nav={nav} brand={brand} />
