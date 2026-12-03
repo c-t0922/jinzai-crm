@@ -54,13 +54,18 @@ test.describe("DM 配信", () => {
     const p2 = await anon.newPage();
     await p2.goto(`/r/${rcp.token}`);
     await expect(p2.getByTestId("lp-name")).toContainText(rcp.last_name);
+    await expect(p2.locator("main[data-lp-variant]")).toHaveAttribute("data-lp-variant", "1");
+    await expect(p2.getByTestId("lp-cta")).toHaveText(/無料で年収の可能性を確認する/);
+    await p2.getByTestId("lp-cta").click();
     await p2.getByRole("button", { name: "日時を決めずに相談したい" }).click();
     await p2.getByLabel("土日").check();
     await p2.getByTestId("reply-call").click();
     await expect(p2.getByText("ありがとうございます")).toBeVisible();
 
     // 別の人はカレンダーで日時を予約する
-    await p2.goto(`/r/${rcp2.token}`);
+    await p2.goto(`/r/${rcp2.token}?v=2`);
+    await expect(p2.locator("main[data-lp-variant]")).toHaveAttribute("data-lp-variant", "2");
+    await p2.getByTestId("lp-cta").click();
     await p2.getByRole("radiogroup", { name: "時間" }).getByRole("radio").and(p2.locator(":enabled")).first().click();
     await p2.getByTestId("lp-book").click();
     await expect(p2.getByTestId("lp-booked")).toContainText("ご予約を承りました");
@@ -109,6 +114,15 @@ test.describe("DM 配信", () => {
     await cp.waitForURL(new RegExp(`/call-center\\?contact=${rcp2.contact_id}`));
     await cctx.close();
 
+    // 配信ごとに専用ページのデザインを LP② に切り替えると、開いた人には LP② が出る（P2-DM-16）
+    await page.reload();
+    await page.getByTestId("dm-lp-2").click();
+    await expect.poll(async () => (await sql<{ lp_variant: number }>("select lp_variant from dm_campaigns where id = $1", [campaignId]))[0].lp_variant).toBe(2);
+    const anon3 = await browser.newContext();
+    const p4 = await anon3.newPage();
+    await p4.goto(`/r/${rcp3.token}`);
+    await expect(p4.locator("main[data-lp-variant]")).toHaveAttribute("data-lp-variant", "2");
+    await anon3.close();
     await page.reload();
     await expect(page.getByTestId("dm-call-wanted")).toContainText("2");
     await expect(page.getByTestId("dm-opened")).toContainText("3");
@@ -188,6 +202,7 @@ test.describe("DM 配信", () => {
     await p2.goto(`/r/${t.token}`);
     await expect(p2.getByTestId("lp-test-banner")).toBeVisible();
     await expect(p2.getByTestId("lp-name")).toContainText("千葉");
+    await p2.getByTestId("lp-cta").click();
     await p2.getByRole("radiogroup", { name: "時間" }).getByRole("radio").and(p2.locator(":enabled")).first().click();
     await p2.getByTestId("lp-book").click();
     await expect(p2.getByTestId("lp-booked")).toBeVisible();
@@ -196,6 +211,26 @@ test.describe("DM 配信", () => {
     expect(after[0].n).toBe(before[0].n);
     // テストの予約でも、テスト送信の宛先に Meet の URL が送られる
     await expect.poll(async () => (await sql<{ meet_url: string | null }>("select meet_url from dm_test_links where token = $1", [t.token]))[0].meet_url).not.toBeNull();
+  });
+
+  test("専用ページの見本（LP①・LP②）はスマホ幅で横にはみ出さず、最初の画面に見出し・実績・申し込みボタンが入る", async ({ browser }) => {
+    for (const v of [1, 2]) for (const [w, h] of [[320, 568], [375, 667], [390, 844], [430, 932]]) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+      const p = await ctx.newPage();
+      await p.goto(`/r/demo/${v}`);
+      const m = await p.evaluate(() => ({
+        sw: document.documentElement.scrollWidth,
+        h1: document.querySelector("h1")!.getBoundingClientRect().right,
+        stats: document.querySelector("dl")!.getBoundingClientRect().bottom,
+        cta: document.querySelector("[data-testid=lp-cta]")!.getBoundingClientRect(),
+      }));
+      expect(m.sw, `LP${v} ${w}px`).toBeLessThanOrEqual(w);
+      expect(m.h1).toBeLessThanOrEqual(w);
+      expect(m.stats).toBeLessThanOrEqual(m.cta.top);
+      expect(m.cta.height).toBeGreaterThanOrEqual(56);
+      expect(m.cta.bottom).toBeLessThanOrEqual(h);
+      await ctx.close();
+    }
   });
 
   test("無効なリンクは「見つかりません」", async ({ page }) => {

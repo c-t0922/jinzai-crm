@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(157);
+select plan(159);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -358,6 +358,13 @@ select pg_temp.logout();
 set local role anon;
 select throws_ok('select dm_live(72)', '42501', null, '匿名はリアルタイム一覧を見られない');
 reset role;
+
+-- 専用ページのデザイン（P2-DM-16）：架電担当は変えられない、管理者は変えられる
+select pg_temp.login('caller01@example.test');
+select throws_ok($$select dm_campaign_set_lp_variant((select id from dm_campaigns limit 1), 2)$$, '42501', null, '架電担当は専用ページのデザインを変えられない');
+select pg_temp.login('admin@example.test');
+select throws_ok($$select dm_campaign_set_lp_variant(gen_random_uuid(), 3)$$, '22023', null, '1・2 以外のデザインは選べない');
+select pg_temp.logout();
 
 -- MFA 必須はシステム管理者だけ（P1-AUTH-03）：MFA 未完了（aal1）でも PM は管理権限、管理者は無し
 select pg_temp.logout();
