@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { requireUser } from "@/server/auth/session";
@@ -15,6 +16,7 @@ import { DmBookingForm } from "@/features/dm/dm-booking-form";
 import { DM_BOOKING_DEFAULT, type DmBooking } from "@/lib/dm-booking";
 import { SmsInboundButton } from "@/features/dm/sms-inbound-button";
 import { getSmsProvider } from "@/server/integrations/sms";
+import { getStaffBusy } from "@/server/domain/dm/staff-busy";
 import type { DmSettings } from "@/server/domain/dm/actions";
 import { DmStatusBadge, type CampaignRow } from "@/features/dm/shared";
 
@@ -134,6 +136,9 @@ export default async function DmPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-xs text-slate-500">予約が入った枠は「1枠に受ける人数」に達すると選べなくなります。予約した人は、その日時から架電センターに表示されます（架電リストに入っている場合）。</p>
+            <Suspense fallback={<p className="text-xs text-slate-500">担当者の Google カレンダーとの連携を確認しています…</p>}>
+              <StaffCalendarStatus daysAhead={booking.days_ahead} />
+            </Suspense>
             <DmBookingForm initial={booking} />
           </CardContent>
         </Card>
@@ -150,5 +155,23 @@ export default async function DmPage() {
         </Card>
       </PageBody>
     </>
+  );
+}
+
+/** 担当者（西島さん）の Google カレンダーと連携して、埋まっている時間を専用ページに出さない設定の状態（P2-DM-15） */
+async function StaffCalendarStatus({ daysAhead }: { daysAhead: number }) {
+  const now = new Date();
+  const r = await getStaffBusy(now.toISOString(), new Date(now.getTime() + daysAhead * 86_400_000).toISOString());
+  const [tone, label, text] = r.ok && r.configured
+    ? (["emerald", "連携中", `担当者の Google カレンダーで予定が入っている時間は、専用ページに出しません（今後 ${fmtNum(daysAhead)} 日の予定 ${fmtNum(r.busy.length)} 件）。`] as const)
+    : !r.configured
+      ? (["slate", "未設定", "担当者の Google カレンダーとは連携していません（受付枠を全部出します）。設定は docs/18 の「担当者の空き時間だけを出す」。"] as const)
+      : (["rose", "確認できません", `担当者の Google カレンダーの空き状況を読めませんでした（${r.error ?? "エラー"}）。この間は受付枠を絞らずに全部出します。`] as const);
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-slate-50 px-3 py-2 text-xs text-slate-600" data-testid="dm-staff-calendar">
+      <span className="font-medium text-slate-700">担当者の空き時間との連携</span>
+      <Badge tone={tone}>{label}</Badge>
+      <span>{text}</span>
+    </div>
   );
 }

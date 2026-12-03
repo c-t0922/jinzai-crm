@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Suspense, use, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarCheck2, Check, Clock, Loader2, LockKeyhole, Phone, Video } from "lucide-react";
 import { Textarea } from "@/components/ui/input";
@@ -46,6 +46,71 @@ function Ornament({ children, dark }: { children: React.ReactNode; dark?: boolea
 }
 
 /** お一人ずつの専用ページ（招待状風のご案内＋カレンダー予約） */
+/** 予約枠の読み込み中（担当者の空き状況を確認している間） */
+function SlotsLoading() {
+  return (
+    <div role="status" aria-live="polite" data-testid="lp-slots-loading">
+      <h3 className="text-xs font-semibold tracking-wider text-lp-gold">1　日付</h3>
+      <p className="mt-3 flex items-center gap-2 rounded-md bg-lp-ivory p-3 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" aria-hidden />空いている日時を確認しています…</p>
+    </div>
+  );
+}
+
+/** 日付と時間の選択。担当者の予定で埋まっている時間は、サーバー側で除いてある（P2-DM-15） */
+function SlotPicker({ slots, slot, setSlot }: { slots: Promise<Day[]>; slot: string | null; setSlot: (s: string | null) => void }) {
+  const days = use(slots);
+  const firstDay = days.find((d) => d.slots.some((s) => s.ok))?.date ?? days[0]?.date ?? null;
+  const [day, setDay] = useState<string | null>(firstDay);
+  const daySlots = days.find((d) => d.date === day)?.slots ?? [];
+  return (
+    <>
+      <h3 className="text-xs font-semibold tracking-wider text-lp-gold">1　日付</h3>
+      {days.length === 0 ? (
+        <p className="mt-2 rounded-md bg-lp-ivory p-3 text-sm text-slate-600">ただいまご予約いただける日時がございません。下の「日時を決めずに相談したい」からお申し込みください。</p>
+      ) : (
+        <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-2" role="radiogroup" aria-label="日付">
+          {days.map((d) => {
+            const t = dayOf(d.date);
+            const any = d.slots.some((s) => s.ok);
+            const sel = d.date === day;
+            return (
+              <button key={d.date} type="button" role="radio" aria-checked={sel} disabled={!any}
+                onClick={() => { setDay(d.date); setSlot(null); }}
+                className={cn("flex w-[58px] shrink-0 flex-col items-center rounded-xl border py-2.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  sel ? "border-lp-ink bg-lp-ink text-white ring-2 ring-lp-gold-line ring-offset-1" : "border-lp-gold-soft bg-white hover:border-lp-gold",
+                  !any && "cursor-not-allowed bg-slate-50 text-slate-400 hover:border-lp-gold-soft")}>
+                <span className={cn("text-[10px]", sel ? "text-lp-gold" : "text-slate-500")}>{t.m}月</span>
+                <span className="font-mincho text-xl font-semibold leading-7 tabular">{t.d}</span>
+                <span className={cn("text-[11px]", sel ? "text-white/80" : t.w === "土" ? "text-blue-700" : t.w === "日" ? "text-rose-700" : "text-slate-500")}>{any ? t.w : "満席"}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {day ? (
+        <>
+          <h3 className="mt-5 text-xs font-semibold tracking-wider text-lp-gold">2　時間</h3>
+          {daySlots.length === 0 ? <p className="mt-2 rounded-md bg-lp-ivory p-3 text-sm text-slate-600">この日は空いている時間がございません。別の日をお選びください。</p> : null}
+          <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="時間">
+            {daySlots.map((s) => (
+              <button key={s.at} type="button" role="radio" aria-checked={slot === s.at} disabled={!s.ok} onClick={() => setSlot(s.at)}
+                className={cn("flex h-14 flex-col items-center justify-center rounded-lg border tabular transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  slot === s.at ? "border-lp-ink bg-lp-ink text-white ring-2 ring-lp-gold-line ring-offset-1" : "border-lp-gold-soft bg-white hover:border-lp-gold",
+                  !s.ok && "cursor-not-allowed bg-slate-50 text-slate-400 hover:border-lp-gold-soft")}>
+                <span className={cn("text-[15px] font-semibold", !s.ok && "line-through")}>{fmtTime(s.at)}</span>
+                <span className={cn("text-[10px]", slot === s.at ? "text-lp-gold" : s.ok && s.left === 1 ? "text-rose-700" : "text-slate-500")}>
+                  {!s.ok ? "満席" : s.left === 1 ? "残り1枠" : "受付中"}
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 /** お客様ご自身の Google カレンダーに予定を追加するリンク（30 分） */
 function googleCalendarUrl(at: string, sender: string, meetUrl: string | null) {
   const f = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -60,7 +125,7 @@ function googleCalendarUrl(at: string, sender: string, meetUrl: string | null) {
   return `https://calendar.google.com/calendar/render?${q.toString()}`;
 }
 
-export function ScoutPage({ token, initialMode, view }: { token: string; initialMode: "reply" | "stop"; view: View }) {
+export function ScoutPage({ token, initialMode, view, slots }: { token: string; initialMode: "reply" | "stop"; view: View; slots: Promise<Day[]> }) {
   const router = useRouter();
   const name = view.lastName;
   const honor = name ? `${name}様` : "あなた";
@@ -70,8 +135,6 @@ export function ScoutPage({ token, initialMode, view }: { token: string; initial
   const [bookedAt, setBookedAt] = useState<string | null>(booked0);
   /** その予約で発行した Meet の URL（予約し直した直後は、新しい URL が届くまで出さない） */
   const meetUrl = bookedAt && view.bookedSlot && new Date(bookedAt).getTime() === new Date(view.bookedSlot).getTime() ? (view.meetUrl ?? null) : null;
-  const firstDay = view.slots.find((d) => d.slots.some((s) => s.ok))?.date ?? view.slots[0]?.date ?? null;
-  const [day, setDay] = useState<string | null>(firstDay);
   const [slot, setSlot] = useState<string | null>(null);
   const [timing, setTiming] = useState<Timing | null>((view.careerTiming as Timing | null) ?? null);
   const [note, setNote] = useState("");
@@ -116,7 +179,6 @@ export function ScoutPage({ token, initialMode, view }: { token: string; initial
     } else setError("うまく受け付けられませんでした。時間をおいてもう一度お試しください。");
   });
 
-  const daySlots = view.slots.find((d) => d.date === day)?.slots ?? [];
   const card = "rounded-2xl border border-lp-gold-soft bg-white shadow-[0_12px_32px_-16px_rgb(12_23_51/0.35)]";
 
   return (
@@ -201,7 +263,7 @@ export function ScoutPage({ token, initialMode, view }: { token: string; initial
                     className="mx-auto mt-6 flex h-11 w-full max-w-xs items-center justify-center gap-2 rounded-lg border border-lp-gold bg-white text-sm font-medium text-lp-ink hover:bg-lp-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <CalendarCheck2 className="size-4" aria-hidden /> Googleカレンダーに追加
                   </a>
-                  <button type="button" className="mt-5 text-xs text-accent-blue underline" onClick={() => { setDone(null); setDay(firstDay); }}>日時を変更する</button>
+                  <button type="button" className="mt-5 text-xs text-accent-blue underline" onClick={() => setDone(null)}>日時を変更する</button>
                 </div>
               </section>
             ) : null}
@@ -256,48 +318,9 @@ export function ScoutPage({ token, initialMode, view }: { token: string; initial
                 </div>
 
                 <div className="p-5">
-                  <h3 className="text-xs font-semibold tracking-wider text-lp-gold">1　日付</h3>
-                  {view.slots.length === 0 ? (
-                    <p className="mt-2 rounded-md bg-lp-ivory p-3 text-sm text-slate-600">ただいまご予約いただける日時がございません。下の「日時を決めずに相談したい」からお申し込みください。</p>
-                  ) : (
-                    <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-2" role="radiogroup" aria-label="日付">
-                      {view.slots.map((d) => {
-                        const t = dayOf(d.date);
-                        const any = d.slots.some((s) => s.ok);
-                        const sel = d.date === day;
-                        return (
-                          <button key={d.date} type="button" role="radio" aria-checked={sel} disabled={!any}
-                            onClick={() => { setDay(d.date); setSlot(null); }}
-                            className={cn("flex w-[58px] shrink-0 flex-col items-center rounded-xl border py-2.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                              sel ? "border-lp-ink bg-lp-ink text-white ring-2 ring-lp-gold-line ring-offset-1" : "border-lp-gold-soft bg-white hover:border-lp-gold",
-                              !any && "cursor-not-allowed bg-slate-50 text-slate-400 hover:border-lp-gold-soft")}>
-                            <span className={cn("text-[10px]", sel ? "text-lp-gold" : "text-slate-500")}>{t.m}月</span>
-                            <span className="font-mincho text-xl font-semibold leading-7 tabular">{t.d}</span>
-                            <span className={cn("text-[11px]", sel ? "text-white/80" : t.w === "土" ? "text-blue-700" : t.w === "日" ? "text-rose-700" : "text-slate-500")}>{any ? t.w : "満席"}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {day ? (
-                    <>
-                      <h3 className="mt-5 text-xs font-semibold tracking-wider text-lp-gold">2　時間</h3>
-                      <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="時間">
-                        {daySlots.map((s) => (
-                          <button key={s.at} type="button" role="radio" aria-checked={slot === s.at} disabled={!s.ok} onClick={() => setSlot(s.at)}
-                            className={cn("flex h-14 flex-col items-center justify-center rounded-lg border tabular transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                              slot === s.at ? "border-lp-ink bg-lp-ink text-white ring-2 ring-lp-gold-line ring-offset-1" : "border-lp-gold-soft bg-white hover:border-lp-gold",
-                              !s.ok && "cursor-not-allowed bg-slate-50 text-slate-400 hover:border-lp-gold-soft")}>
-                            <span className={cn("text-[15px] font-semibold", !s.ok && "line-through")}>{fmtTime(s.at)}</span>
-                            <span className={cn("text-[10px]", slot === s.at ? "text-lp-gold" : s.ok && s.left === 1 ? "text-rose-700" : "text-slate-500")}>
-                              {!s.ok ? "満席" : s.left === 1 ? "残り1枠" : "受付中"}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  ) : null}
+                  <Suspense fallback={<SlotsLoading />}>
+                    <SlotPicker slots={slots} slot={slot} setSlot={setSlot} />
+                  </Suspense>
 
                   <h3 className="mt-6 text-xs font-semibold tracking-wider text-lp-gold">3　よろしければお聞かせください（任意）</h3>
                   <p className="mt-3 text-sm">お仕事を変える時期のイメージ</p>
