@@ -1,0 +1,9 @@
+[Unit]
+Description=IEGAO CRM main の変更を 5 分ごとに確認
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

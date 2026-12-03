@@ -1,0 +1,7 @@
+[Unit]
+Description=IEGAO CRM の見張り（画面・DB・ディスク・バックアップ）
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/iegao/repo/deploy/xserver/watchdog.sh

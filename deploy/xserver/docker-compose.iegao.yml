@@ -1,0 +1,101 @@
+# IEGAO 用の上書き設定（公式の docker-compose.yml と一緒に読み込む。.env の COMPOSE_FILE で指定）。
+# - 外から入れる入口は Caddy（80/443）だけ。DB・API・管理画面（Studio）はサーバーの外に公開しない
+#   （Docker は ufw を素通りしてポートを開けるため、ここで公開そのものを外す）
+# - CRM で使っていない機能（ファイル保存・リアルタイム・Edge Functions・接続プール）は起動しない
+name: iegao
+
+services:
+  db:
+    # 16GB サーバー向けのメモリ設定（公式の起動コマンド＋調整）
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - log_min_messages=fatal
+      - -c
+      - shared_buffers=2GB
+      - -c
+      - effective_cache_size=6GB
+      - -c
+      - work_mem=32MB
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - timezone=UTC
+
+  auth:
+    environment:
+      # 非対称鍵（ES256）でログインのトークンを発行する（アプリが往復なしで検証できる）
+      GOTRUE_JWT_KEYS: ${JWT_KEYS:-[]}
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
+      GOTRUE_MFA_MAX_ENROLLED_FACTORS: "10"
+      # ログイン試行の上限（総当たり対策）
+      GOTRUE_RATE_LIMIT_VERIFY: "30"
+      GOTRUE_RATE_LIMIT_TOKEN_REFRESH: "150"
+
+  api-gw:
+    ports: !reset []
+
+  studio:
+    # 管理画面は SSH トンネル経由でだけ開く（ssh -L 8100:127.0.0.1:8100 root@サーバー → http://127.0.0.1:8100）
+    ports:
+      - "127.0.0.1:8100:3000"
+
+  # ---- 使っていない機能は起動しない（profiles を付けると通常の up では起動しない） ----
+  realtime:
+    profiles: ["unused"]
+  storage:
+    profiles: ["unused"]
+  imgproxy:
+    profiles: ["unused"]
+  functions:
+    profiles: ["unused"]
+  supavisor:
+    profiles: ["unused"]
+    ports: !reset []
+
+  # ---- CRM・LP（Next.js） ----
+  app:
+    container_name: iegao-app
+    image: iegao-crm:current
+    restart: unless-stopped
+    env_file: ../app.env
+    # サーバー内からの Supabase 呼び出しは、インターネットに出ずに同じサーバーの入口（Caddy）へ届ける
+    extra_hosts:
+      - "${SITE_DOMAIN}:host-gateway"
+    depends_on:
+      api-gw:
+        condition: service_started
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+  # ---- 入口（HTTPS 証明書は自動で取得・更新） ----
+  caddy:
+    container_name: iegao-caddy
+    image: caddy:2.10.2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    volumes:
+      - ../Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_started
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+volumes:
+  caddy_data:
+  caddy_config:

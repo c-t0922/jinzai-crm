@@ -1,0 +1,15 @@
+# エックスサーバー VPS 用イメージ（deploy/xserver/Dockerfile）に入れないもの
+node_modules
+.next
+.open-next
+.wrangler
+.git
+.env*
+!.env.example
+tests
+playwright-report
+test-results
+coverage
+supabase/seed
+*.png
+*.mp4

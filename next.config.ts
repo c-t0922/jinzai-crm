@@ -4,6 +4,9 @@ import type { NextConfig } from "next";
 // Cache Components は使わず、従来の動的レンダリングで運用する（docs/02 参照）。
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // エックスサーバー VPS（Docker）用のビルドだけ、Node で単体起動できる形（standalone）で出力する。
+  // Cloudflare（OpenNext）のビルドには影響させない（deploy/xserver/Dockerfile が NEXT_OUTPUT=standalone を渡す）
+  ...(process.env.NEXT_OUTPUT === "standalone" ? { output: "standalone" as const } : {}),
   // 一度開いた画面は 30 秒間ブラウザ側の結果を再利用し、戻る・行き来を即時表示にする
   // （更新操作後は revalidatePath で破棄される）
   experimental: { staleTimes: { dynamic: 30 } },

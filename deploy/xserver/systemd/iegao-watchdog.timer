@@ -1,0 +1,9 @@
+[Unit]
+Description=IEGAO CRM の見張りを 5 分ごとに実行
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

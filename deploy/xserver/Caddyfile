@@ -1,0 +1,28 @@
+# 入口の設定。SITE_ADDRESS（例：crm.example.jp）で HTTPS を自動取得する。
+# 同じドメインで、/auth/v1・/rest/v1 は Supabase（API ゲートウェイ）へ、それ以外は CRM・LP へ渡す。
+{
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	@supabase path /auth/v1/* /rest/v1/*
+	handle @supabase {
+		reverse_proxy api-gw:8000
+	}
+
+	handle {
+		reverse_proxy app:3000
+	}
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+	}
+
+	# アクセスログは取らない（URL に DM のリンク鍵などが含まれるため）
+}

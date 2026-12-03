@@ -1,0 +1,7 @@
+[Unit]
+Description=IEGAO CRM main の変更を本番に反映
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/iegao/repo/deploy/xserver/deploy-app.sh --if-changed
