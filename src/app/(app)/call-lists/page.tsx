@@ -19,13 +19,15 @@ export default async function CallListsPage({ searchParams }: { searchParams: Pr
   const { pref: qp, income: qi } = await searchParams;
   const income = parseIncome(qi);
   const supabase = await createSupabaseServer();
-  const [prefs, others] = await Promise.all([
+  // URL で都道府県が決まっているときは、区分の人数も同時に取りにいく（往復を 1 回分減らす）
+  const [prefs, others, early] = await Promise.all([
     getPrefCounts(),
     supabase.from("call_lists").select("id,name,type,status,member_count,refreshed_at,updated_at").neq("status", "archived").not("name", "like", "%｜%｜%").order("created_at", { ascending: false }).limit(100),
+    qp ? getSegmentCounts(qp, income) : null,
   ]);
   const list = prefs.ok ? prefs.data : [];
   const pref = list.find((p) => p.pref === qp)?.pref ?? list[0]?.pref ?? null;
-  const first = pref ? await getSegmentCounts(pref, income) : null;
+  const first = !pref ? null : pref === qp && early?.ok ? early : await getSegmentCounts(pref, income);
   return (
     <>
       <PageHeader
