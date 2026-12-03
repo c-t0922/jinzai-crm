@@ -105,11 +105,11 @@
 .lp-motion .is-in .lp-reel > span + span { transform: translateY(calc(var(--n) * -1.04em)); }
 
 /* 好き ⇄ 慣れ のスイッチ（LP②） */
-.lp-knob { animation: lp-knob 2.6s cubic-bezier(0.7, 0, 0.3, 1) 1.4s infinite alternate both; }
+.lp-knob { transform: translateX(var(--travel)); animation: lp-knob 2.6s cubic-bezier(0.7, 0, 0.3, 1) 1.4s infinite alternate both; }
 @keyframes lp-knob { 0%, 30% { transform: translateX(0); } 70%, 100% { transform: translateX(var(--travel)); } }
-.lp-knob-l { animation: lp-knob-l 2.6s cubic-bezier(0.7, 0, 0.3, 1) 1.4s infinite alternate both; }
-.lp-knob-r { animation: lp-knob-l 2.6s cubic-bezier(0.7, 0, 0.3, 1) 1.4s infinite alternate-reverse both; }
-@keyframes lp-knob-l { 0%, 40% { opacity: 1; } 60%, 100% { opacity: 0; } }
+/* つまみの中の文字は縦に入れ替える（重ならない）。動きがない端末では「慣れ」側で止まる */
+.lp-knob-words { transform: translateY(-50%); animation: lp-words 2.6s cubic-bezier(0.7, 0, 0.3, 1) 1.4s infinite alternate both; }
+@keyframes lp-words { 0%, 35% { transform: translateY(0); } 65%, 100% { transform: translateY(-50%); } }
 
 /* 点滅するカーソル */
 .lp-caret { animation: lp-blink 1s steps(1) infinite; }
@@ -127,7 +127,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lp-spin, .lp-badge-in, .lp-char.lp-hop, .lp-knob, .lp-knob-l, .lp-knob-r, .lp-caret, .lp-progress, .lp-parallax, .lp-tilt { animation: none !important; }
+  .lp-spin, .lp-badge-in, .lp-char.lp-hop, .lp-knob, .lp-knob-words, .lp-caret, .lp-progress, .lp-parallax, .lp-tilt { animation: none !important; }
   .lp-motion .lp-wipe { clip-path: none; transition: none; }
   .lp-motion .lp-mark::before { transform: scaleX(1); transition: none; }
   .lp-motion .lp-reel > span + span { transform: translateY(calc(var(--n) * -1.04em)); transition: none; }

@@ -121,7 +121,7 @@ function Badge({ text, center, className, ring }: { text: string; center: React.
         <defs><path id={`lp-c-${ring}`} d="M50,50 m-37,0 a37,37 0 1,1 74,0 a37,37 0 1,1 -74,0" /></defs>
         <text fontSize="11" fontWeight={700} fill="currentColor"><textPath href={`#lp-c-${ring}`} textLength="226" lengthAdjust="spacing">{text}</textPath></text>
       </svg>
-      <span className="relative text-center leading-none">{center}</span>
+      <span className="relative block text-center text-[12px] leading-[1.1] [&>*]:block [&>*]:leading-[1.1]">{center}</span>
     </span>
   );
 }
@@ -216,7 +216,7 @@ function SlotPicker({ slots, slot, setSlot }: { slots: Promise<Day[]>; slot: str
   return (
     <>
       <p className="text-xs font-semibold text-[var(--muted)]">日付</p>
-      <div className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1" role="radiogroup" aria-label="日付">
+      <div className="-mx-5 mt-2 flex gap-1.5 overflow-x-auto px-5 pb-1" role="radiogroup" aria-label="日付">
         {days.map((d) => {
           const t = jst(`${d.date}T00:00:00+09:00`);
           const any = d.slots.some((s) => s.ok);
@@ -224,7 +224,7 @@ function SlotPicker({ slots, slot, setSlot }: { slots: Promise<Day[]>; slot: str
           return (
             <button key={d.date} type="button" role="radio" aria-checked={sel} disabled={!any}
               onClick={() => { setDay(d.date); setSlot(null); }}
-              className={cn("flex w-14 shrink-0 flex-col items-center rounded-md border py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
+              className={cn("flex min-w-[50px] flex-1 shrink-0 flex-col items-center rounded-md border py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
                 sel ? "border-[color:var(--accent)]! bg-[var(--accent)] text-[var(--accent-fg)]" : "border-[color:var(--line)]!",
                 !any && "opacity-40")}>
               <span className="text-[10px]">{t.m}月</span>
@@ -393,14 +393,17 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
               <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-[22%] h-[36%] w-full overflow-visible opacity-[0.22]">
                 <polyline className="lp-draw" pathLength={1} points="0,96 14,84 26,90 42,62 56,70 72,38 86,44 100,6" fill="none" stroke="var(--accent)" strokeWidth={3} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
               </svg>
-              <Badge ring="1" text="無料キャリア面談・オンライン・30分・" center={<span className={cn(head, "text-[22px]")}>無料</span>}
-                className="right-4 top-[44px] size-[clamp(68px,22vw,96px)] rotate-12 bg-[var(--fg)] text-[var(--bg)] shadow-[4px_4px_0_var(--accent)]" />
+              
               <p className="lp-line relative text-[12px] font-bold text-[var(--accent)]">
                 <span className="flex! items-center gap-2" style={iv(0)}><span className="h-0.5 w-6 bg-[var(--accent)]" aria-hidden />住宅購入のご相談をいただいた方へ</span>
               </p>
               <h1 id="lp-title" aria-label="あなたの経歴、年収はまだ上がるかもしれません。" className={cn(head, "relative mt-4 text-[clamp(24px,7.4vw,31px)] leading-[1.3] tracking-tight")}>
-                <span className="lp-line"><span style={iv(1)}>あなたの経歴、</span></span>
-                <span className="lp-line"><span style={iv(2)}>年収は</span></span>
+                <span className="relative block">
+                  <span className="lp-line"><span style={iv(1)}>あなたの経歴、</span></span>
+                  <span className="lp-line"><span style={iv(2)}>年収は</span></span>
+                  <Badge ring="1" text="無料キャリア面談・オンライン・30分・" center={<span className={cn(head, "text-[clamp(17px,5.4vw,22px)]")}>無料</span>}
+                className="-top-1.5 bottom-1.5 right-0 my-auto size-[clamp(58px,17vw,72px)] rotate-12 bg-[var(--fg)] text-[var(--bg)] shadow-[4px_4px_0_var(--accent)]" />
+                </span>
                 <span className="relative block w-max py-1 text-[clamp(50px,16vw,68px)] leading-[1.05] tracking-[-0.04em] text-[var(--accent)]">
                   {[..."まだ上がる"].map((c, i) => <span key={i} className="lp-char lp-hop" style={iv(i)}>{c}</span>)}
                   <span aria-hidden className="lp-underline absolute inset-x-0 bottom-0 h-[5px] bg-[var(--fg)]" style={iv(0, "1050ms")} />
@@ -431,16 +434,18 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
             {/* LP② 問いかけ型：揺れる「？」、好き⇄慣れのスイッチ、点滅するカーソル、回る数字 */}
             <section data-anim className="relative px-5 pb-7 pt-6" aria-labelledby="lp-title">
               <span aria-hidden className={cn(num, "lp-float pointer-events-none absolute -right-4 -top-6 select-none text-[clamp(240px,78vw,330px)] leading-none text-transparent [-webkit-text-stroke:1.5px_var(--accent)] opacity-40")}>?</span>
-              <Badge ring="2" text="無料・オンライン・30分・あなた専用・" center={<span className={cn(head, "text-[13px]")}>あなた<br />専用</span>}
-                className="right-3 top-[13%] size-[clamp(74px,23vw,94px)] -rotate-12 bg-[var(--accent)] text-[var(--accent-fg)]" />
               <h1 id="lp-title" aria-label="今の仕事が好きですか？それとも、慣れているだけですか？" className={cn(head, "relative text-[clamp(32px,min(10.4vw,6.4dvh),46px)] leading-[1.18] tracking-tight")}>
-                <span className="lp-line"><span style={iv(0)}>今の仕事が</span></span>
-                <span className="lp-line"><span style={iv(1)}>好きですか？</span></span>
+                <span className="relative block">
+                  <span className="lp-line"><span style={iv(0)}>今の仕事が</span></span>
+                  <span className="lp-line"><span style={iv(1)}>好きですか？</span></span>
+                  <Badge ring="2" text="無料・オンライン・30分・あなた専用・" center={<span className={cn(head, "text-[clamp(10px,3.3vw,15px)]")}>あなた<br />専用</span>}
+                    className="inset-y-0 right-0 my-auto size-[clamp(72px,24.5vw,100px)] -rotate-12 bg-[var(--accent)] text-[var(--accent-fg)]" />
+                </span>
                 <span className="lp-line py-1 text-[clamp(15px,4.6vw,19px)] leading-normal text-[var(--muted)]">
                   <span className="flex! items-center gap-3" style={iv(3)}>それとも、
                     <span aria-hidden className="relative inline-block h-[32px] w-[104px] rounded-full border-2 border-[color:var(--accent)]! [--travel:48px]">
-                      <span className="lp-knob absolute left-[2px] top-[2px] grid h-[24px] w-[50px] place-items-center rounded-full bg-[var(--accent)] text-[13px] font-black text-[var(--accent-fg)]">
-                        <span className="lp-knob-l col-start-1 row-start-1">好き</span><span className="lp-knob-r col-start-1 row-start-1">慣れ</span>
+                      <span className="lp-knob absolute left-[2px] top-[2px] h-[24px] w-[50px] overflow-hidden rounded-full bg-[var(--accent)] text-[13px] font-black leading-[24px] text-[var(--accent-fg)]">
+                        <span className="lp-knob-words flex flex-col text-center"><span className="h-[24px]">好き</span><span className="h-[24px]">慣れ</span></span>
                       </span>
                     </span>
                   </span>
@@ -518,10 +523,10 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
                 </button>
                 {alt ? (
                   <div className="mt-3">
-                    <fieldset className="grid grid-cols-2 gap-2">
+                    <fieldset className="grid grid-cols-1 gap-1.5">
                       <legend className="mb-2 text-[12px] text-[var(--muted)]">つながりやすい時間帯</legend>
                       {Object.entries(PREFERRED_TIME_LABEL).map(([val, l]) => (
-                        <label key={val} className="flex cursor-pointer items-center gap-2 rounded-md border border-[color:var(--line)]! px-2.5 py-2 text-[12px] has-[:checked]:border-[color:var(--accent)]!">
+                        <label key={val} className="flex cursor-pointer items-center gap-2.5 rounded-md border border-[color:var(--line)]! px-3 py-2.5 text-[13px] has-[:checked]:border-[color:var(--accent)]!">
                           <input type="radio" name="preferred" value={val} checked={preferred === val} onChange={() => setPreferred(val as Preferred)} className="accent-[var(--accent)]" />
                           {l}
                         </label>
