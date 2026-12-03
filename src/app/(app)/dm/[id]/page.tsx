@@ -16,6 +16,7 @@ import { DmSendPanel } from "@/features/dm/dm-send-panel";
 import { DmCallerPanel } from "@/features/dm/dm-caller";
 import { getSmsProvider } from "@/server/integrations/sms";
 import { DmStatusBadge, type CampaignRow } from "@/features/dm/shared";
+import { DmExtendButton } from "@/features/dm/dm-extend-button";
 import { describeFilter } from "@/lib/filter-fields";
 import { DM_STATE_LABEL, dmProgress } from "@/lib/dm-progress";
 
@@ -44,6 +45,9 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
   ]);
   const c = ((rows ?? []) as CampaignRow[])[0];
   if (!c) notFound();
+  // 条件に合う、まだ対象に入っていない人（分割配信の前に件数の上限つきで作った配信を続けて送るため）。数えられなければ出さない
+  const { data: pv } = await supabase.rpc("dm_preview", { p_filter: c.filter ?? {}, p_channel: c.channel });
+  const addable = Number((pv as { eligible?: number } | null)?.eligible ?? 0);
   const s = (rule?.value ?? {}) as Record<string, string | number | undefined>;
   const ok = senderReady({ name: String(s.sender_name ?? ""), email: String(s.sender_email ?? ""), address: String(s.sender_address ?? ""), contact: String(s.sender_contact ?? "") });
   const isSms = c.channel === "sms";
@@ -106,6 +110,7 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
                 </ul>
               ) : <p className="mt-1 text-xs text-slate-600">条件なし（送れる人全員）</p>}
             </div>
+            {addable > 0 && c.targetCount < 30000 ? <DmExtendButton id={c.id} addable={Math.min(addable, 30000 - c.targetCount)} /> : null}
             <DmSendPanel id={c.id} channel={c.channel} status={c.status} queued={c.queued} failedRetryable={c.failedRetryable} sentSoFar={c.sent + c.failed} roomToday={room} senderOk={canSend} />
             {rounds.length ? (
               <details className="rounded-md border border-border p-3 text-sm" open={rounds.length > 1}>

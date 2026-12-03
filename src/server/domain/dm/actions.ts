@@ -112,6 +112,24 @@ export async function setCampaignStatus(id: string, status: "ready" | "paused" |
   }
 }
 
+/** 条件に合う、まだ対象に入っていない人を配信の対象に追加する（配信完了なら配信中に戻す）。追加した人数を返す */
+export async function extendCampaign(id: string): Promise<R<number>> {
+  try {
+    await authorize("dm.manage");
+    const supabase = await createSupabaseServer();
+    const args = { p_campaign: z.uuid().parse(id) };
+    let { data, error } = await supabase.rpc("dm_campaign_extend", args);
+    if (error?.code === "57014") ({ data, error } = await supabase.rpc("dm_campaign_extend", args));
+    if (error?.code === "57014") throw new AppError("TIMEOUT", "時間内に追加できませんでした。もう一度押してください");
+    if (error) throw new Error(error.message);
+    revalidatePath(`/dm/${id}`);
+    revalidatePath("/dm");
+    return { ok: true, data: Number(data ?? 0) };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 /** 送信に失敗した人を未送信に戻す（次の追加配信で再送される）。結果不明・3 回失敗した人は戻さない。戻した人数を返す */
 export async function retryFailed(id: string): Promise<R<number>> {
   try {

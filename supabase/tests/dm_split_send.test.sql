@@ -1,7 +1,7 @@
 -- P2-DM-14 DM を条件に合う全員へ、何日かに分けて送り切る（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 -- 社長の受け入れ条件（対象者 N 人 → 100 人送信で残り N-100 → さらに 500 人で配信済み 600・残り N-600 → 全員で 0・配信完了）
 begin;
-select plan(28);
+select plan(32);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -94,6 +94,14 @@ select is((select count(*)::int from dm_recipients where campaign_id = (select i
 
 -- 送り切った人は、同じ条件で新しい配信を作っても対象にならない（30 日以内に送った人は除く）
 select is((dm_preview((select filter from f))->>'eligible')::int, 0, '送り切った人は 30 日間ほかの配信の対象にならない');
+
+-- 分割配信の前に件数の上限つきで作り、送り終えた配信も、残りの人を対象に追加して続きを送れる
+create temp table old as select dm_campaign_create('旧方式 大阪', '{姓}様へ', '{姓}様 本文', '{"op":"and","rules":[{"field":"area_pref","operator":"in","value":["大阪府"]}]}'::jsonb, 20) as id;
+grant select on old to authenticated;
+select is(pg_temp.send((select id from old), 1000), 20, '旧方式の配信（上限 20 人）を送り切る');
+select is((select status from dm_campaigns where id = (select id from old)), 'done', '旧方式の配信は配信完了');
+select ok(dm_campaign_extend((select id from old)) > 0, '条件に合う残りの人を対象に追加できる');
+select is((select status from dm_campaigns where id = (select id from old)), 'ready', '追加すると配信中に戻り、送った 20 人はそのまま');
 
 select * from finish();
 rollback;
