@@ -2,38 +2,49 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Pause, Play, Send, Square } from "lucide-react";
+import { Loader2, Pause, Play, RotateCcw, Send, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/input";
 import { fmtNum } from "@/lib/format";
-import { sendBatch, sendSmsBatch, setCampaignStatus } from "@/server/domain/dm/actions";
+import { defaultSendCount } from "@/lib/dm-progress";
+import { retryFailed, sendBatch, sendSmsBatch, setCampaignStatus } from "@/server/domain/dm/actions";
 
 const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
 
 /**
- * 送信ボタン。メールは 25 通ずつ続けて、SMS は「送信間隔」秒あけて 1 台 1 通ずつ、
- * 今日の上限か対象がなくなるまで送る（画面を開いたまま）。SMS は途中で止められる。
+ * 送信（P2-DM-14）。「今回送信する人数」を決めて、未送信の人だけに送る。何回でも追加配信でき、全員に送り切ると配信完了。
+ * メールは 25 通ずつ続けて、SMS は「送信間隔」秒あけて 1 台 1 通ずつ（画面を開いたまま）。途中で止められる。
+ * 同じ人に 2 回送らないことは DB 側で保証する（別の画面で同時に押しても重複しない）。
  */
-export function DmSendPanel({ id, channel, status, queued, roomToday, senderOk }: {
-  id: string; channel: "email" | "sms"; status: string; queued: number; roomToday: number; senderOk: boolean;
+export function DmSendPanel({ id, channel, status, queued, failedRetryable, sentSoFar, roomToday, senderOk }: {
+  id: string; channel: "email" | "sms"; status: string; queued: number; failedRetryable: number; sentSoFar: number; roomToday: number; senderOk: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [progress, setProgress] = useState<number | null>(null);
   const [waitLeft, setWaitLeft] = useState<number | null>(null);
+  const maxNow = defaultSendCount(queued, roomToday);
+  const [count, setCount] = useState(maxNow);
   const stopRef = useRef(false);
-  const willSend = Math.min(queued, roomToday);
   const unit = channel === "sms" ? "件" : "通";
+  const n = Math.min(Math.max(Math.floor(count || 0), 0), maxNow);
+  const label = sentSoFar > 0 ? "追加配信" : "配信する";
 
   const run = () => start(async () => {
     stopRef.current = false;
     let sent = 0, failed = 0;
     setProgress(0);
-    for (let i = 0, retry = 0; i < 2000; i++) {
-      if (stopRef.current) {
-        toast.success(`${fmtNum(sent)}${unit}送信して止めました。続きは「送信」を押すと再開します`);
+    for (let i = 0, retry = 0; i < 5000; i++) {
+      const left = n - sent - failed;
+      if (left <= 0) {
+        toast.success(`今回の ${fmtNum(sent)}${unit}を送信しました${failed ? `（失敗 ${fmtNum(failed)}${unit}）` : ""}`);
         break;
       }
-      const r = channel === "sms" ? await sendSmsBatch(id) : await sendBatch(id);
+      if (stopRef.current) {
+        toast.success(`${fmtNum(sent)}${unit}送信して止めました。残りは「${label === "配信する" ? "追加配信" : label}」でいつでも送れます`);
+        break;
+      }
+      const r = channel === "sms" ? await sendSmsBatch(id, left) : await sendBatch(id, left);
       if (!r.ok) {
         if (i > 0 && retry < 2) { retry++; await sleep(2000 * retry); continue; }
         toast.error(sent ? `${fmtNum(sent)}${unit}送って止まりました：${r.error}` : r.error);
@@ -43,14 +54,21 @@ export function DmSendPanel({ id, channel, status, queued, roomToday, senderOk }
       sent += r.data.sent; failed += r.data.failed;
       setProgress(sent + failed);
       if (r.data.sent + r.data.failed === 0) {
-        const msg = r.data.reason === "daily_limit" ? "今日の送信上限に達しました。続きは明日送れます" : r.data.reason === "done" ? "すべて送信しました" : "送信を止めました";
+        const msg = {
+          daily_limit: "今日の送信上限に達しました。続きは明日送れます",
+          done: "対象者全員に送り終えました（配信完了）",
+          failed_left: "未送信の人はいません。失敗した人は「失敗した人に再送」で送れます",
+          busy: "残りの人は別の画面で送信中です",
+          paused: "一時停止中です",
+          ready: "送信を止めました",
+        }[r.data.reason ?? "ready"];
         toast.success(`${fmtNum(sent)}${unit}送信${failed ? `（失敗 ${fmtNum(failed)}${unit}）` : ""}。${msg}${r.data.live ? "" : "（開発用のため実際には送っていません）"}`);
         break;
       }
-      // SMS は間隔をあける（キャリアの迷惑判定を避ける）
-      if ("intervalSeconds" in r.data && typeof r.data.intervalSeconds === "number") {
-        for (let left: number = r.data.intervalSeconds; left > 0 && !stopRef.current; left--) {
-          setWaitLeft(left);
+      // SMS は間隔をあける（キャリアの迷惑判定を避ける）。今回分を送り終えたら待たない
+      if ("intervalSeconds" in r.data && typeof r.data.intervalSeconds === "number" && n - sent - failed > 0) {
+        for (let w: number = r.data.intervalSeconds; w > 0 && !stopRef.current; w--) {
+          setWaitLeft(w);
           await sleep(1000);
         }
         setWaitLeft(null);
@@ -61,38 +79,70 @@ export function DmSendPanel({ id, channel, status, queued, roomToday, senderOk }
     router.refresh();
   });
 
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {status === "ready" ? (
-        <>
-          <Button onClick={run} disabled={pending || !senderOk || willSend === 0} data-testid="dm-send">
-            {pending ? <Loader2 className="animate-spin" /> : <Send />} {willSend ? `今日の分 ${fmtNum(willSend)} ${unit}を送信` : queued ? "今日の上限に達しました" : "送信待ちはありません"}
-          </Button>
-          {pending && channel === "sms" ? (
-            <Button variant="outline" onClick={() => { stopRef.current = true; }}><Square /> 送信を止める</Button>
-          ) : (
-            <Button variant="outline" disabled={pending} onClick={() => start(async () => {
-              const r = await setCampaignStatus(id, "paused");
-              if (!r.ok) toast.error(r.error);
-              router.refresh();
-            })}><Pause /> 一時停止</Button>
-          )}
-        </>
-      ) : status === "paused" ? (
+  const retry = () => start(async () => {
+    const r = await retryFailed(id);
+    if (!r.ok) return void toast.error(r.error);
+    toast.success(r.data ? `失敗した ${fmtNum(r.data)} 人を未送信に戻しました。「追加配信」で送ってください` : "再送できる人はいません");
+    router.refresh();
+  });
+
+  if (status === "done") {
+    return <p className="text-sm text-slate-600" data-testid="dm-done-note">対象者全員への配信が完了しました。別の人に送るときは「新しい配信」を作成してください。</p>;
+  }
+  if (status === "paused") {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" disabled={pending} onClick={() => start(async () => {
           const r = await setCampaignStatus(id, "ready");
           if (!r.ok) toast.error(r.error);
           router.refresh();
         })}><Play /> 再開</Button>
-      ) : (
-        <p className="text-sm text-slate-600">この配信はすべて送り終えました。新しい人に送るときは「新しい配信」を作成してください。</p>
-      )}
+        <span className="text-sm text-slate-600">一時停止中です。再開すると残りの人に送れます。</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (n > 0) run(); }}>
+        <Field label="今回送信する人数" htmlFor="dm-count">
+          <div className="flex items-center gap-1.5">
+            <Input id="dm-count" type="number" inputMode="numeric" min={1} max={Math.max(maxNow, 1)} className="w-32 tabular" value={count || ""}
+              disabled={pending || maxNow === 0} onChange={(e) => setCount(Number(e.target.value))} />
+            <span className="text-sm text-slate-600">人</span>
+            {maxNow > 0 && count !== maxNow ? (
+              <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => setCount(maxNow)}>最大（{fmtNum(maxNow)}）</Button>
+            ) : null}
+          </div>
+        </Field>
+        <Button type="submit" disabled={pending || !senderOk || n === 0} data-testid="dm-send">
+          {pending && progress !== null ? <Loader2 className="animate-spin" /> : <Send />}
+          {queued === 0 ? "未送信の人はいません" : roomToday === 0 ? "今日の上限に達しました" : `${fmtNum(n)} 人に${label}`}
+        </Button>
+        {pending && progress !== null ? (
+          <Button type="button" variant="outline" onClick={() => { stopRef.current = true; }}><Square /> 送信を止める</Button>
+        ) : (
+          <Button type="button" variant="outline" disabled={pending} onClick={() => start(async () => {
+            const r = await setCampaignStatus(id, "paused");
+            if (!r.ok) toast.error(r.error);
+            router.refresh();
+          })}><Pause /> 一時停止</Button>
+        )}
+      </form>
+      <p className="text-xs text-slate-500">未送信 {fmtNum(queued)} 人のうち、今日はあと {fmtNum(roomToday)} {unit}まで送れます。送った人には同じ配信を二度送りません。</p>
+      {count > maxNow && maxNow > 0 ? <p className="text-xs text-amber-700">今日送れるのは {fmtNum(maxNow)} 人までです。{fmtNum(maxNow)} 人に送ります。</p> : null}
       {progress !== null ? (
-        <span className="text-sm" role="status">
-          送信中… {fmtNum(progress)} / {fmtNum(willSend)} {unit}{waitLeft !== null ? `（次の送信まで ${waitLeft} 秒）` : ""}（この画面を開いたままにしてください）
-        </span>
+        <p className="text-sm" role="status">
+          送信中… {fmtNum(progress)} / {fmtNum(n)} {unit}{waitLeft !== null ? `（次の送信まで ${waitLeft} 秒）` : ""}（この画面を開いたままにしてください）
+        </p>
       ) : null}
-      {!senderOk ? <span className="text-xs text-rose-600">送信者情報または送信の設定が未完了のため送信できません</span> : null}
+      {failedRetryable > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
+          <span>送信に失敗した人が {fmtNum(failedRetryable)} 人います（配信済みには数えていません）。</span>
+          <Button type="button" variant="outline" size="sm" disabled={pending} onClick={retry} data-testid="dm-retry"><RotateCcw /> 失敗した人に再送</Button>
+        </div>
+      ) : null}
+      {!senderOk ? <p className="text-xs text-rose-600">送信者情報または送信の設定が未完了のため送信できません</p> : null}
     </div>
   );
 }

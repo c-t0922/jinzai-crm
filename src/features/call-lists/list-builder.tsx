@@ -8,33 +8,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { fmtNum } from "@/lib/format";
-import { RESULT_LABEL } from "@/components/status";
-import { DM_RESPONSE_LABEL } from "@/lib/dm-email";
-import { DEBT_BANDS, EMPLOYMENT_TYPES, INCOME_BANDS, PREFS } from "@/lib/import/normalize";
+import { FILTER_FIELD_DEFS as FIELDS } from "@/lib/filter-fields";
 import { createList, previewList, type FilterNode, type Preview } from "@/server/domain/call-lists/actions";
 
 type Rule = { field: string; operator: string; value: unknown };
 export type Group = { op: "and" | "or"; rules: (Rule | Group)[] };
 const isGroup = (r: Rule | Group): r is Group => "rules" in r;
 
-/** 指示書 09 の絞り込み条件。住宅ローン審査・資産などの項目は存在しない。年収・借入額は社長判断で帯のみ（docs/13 E12・E13） */
-const FIELDS: Record<string, { label: string; ops: { op: string; label: string }[]; input: "date2" | "multi" | "number" | "days" | "none"; options?: [string, string][]; unit?: string }> = {
-  first_inquiry_at: { label: "問い合わせ時期", ops: [{ op: "between", label: "期間内" }], input: "date2" },
-  area_pref: { label: "居住エリア（都道府県）", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: PREFS.map((x) => [x, x]) },
-  gender: { label: "性別", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: [["male", "男性"], ["female", "女性"], ["other", "その他"], ["unknown", "不明"]] },
-  age: { label: "年齢（概算）", ops: [{ op: "gte", label: "以上" }, { op: "lte", label: "以下" }, { op: "is_null", label: "不明" }], input: "number", unit: "歳" },
-  debt_band: { label: "借入額（本人申告の帯）", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: [...Object.entries(DEBT_BANDS), ["unknown", "不明"]] },
-  employment: { label: "雇用形態（本人申告）", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: [...Object.entries(EMPLOYMENT_TYPES), ["unknown", "不明"]] },
-  income_band: { label: "年収（本人申告の帯）", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: [...Object.entries(INCOME_BANDS), ["unknown", "不明"]] },
-  primary_source: { label: "流入元", ops: [{ op: "in", label: "いずれか" }], input: "multi", options: [["kintone", "kintone（住宅）"], ["lp", "人材LP"], ["manual", "手動登録"]] },
-  call_count: { label: "過去の架電回数", ops: [{ op: "eq", label: "＝" }, { op: "gte", label: "以上" }, { op: "lte", label: "以下" }], input: "number" },
-  last_called_at: { label: "最終架電日時", ops: [{ op: "older_than_days", label: "N日以上前（未架電含む）" }, { op: "within_days", label: "N日以内" }, { op: "is_null", label: "架電なし" }], input: "days" },
-  last_call_result: { label: "過去の架電結果", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: Object.entries(RESULT_LABEL).filter(([k]) => k !== "not_called") },
-  job_change_intent: { label: "本人申告の転職意向", ops: [{ op: "in", label: "いずれか" }], input: "multi", options: [["consult_wanted", "転職相談希望"], ["yes", "意向あり"], ["future", "将来検討"], ["no", "意向なし"]] },
-  queue_state: { label: "対応状況", ops: [{ op: "in", label: "いずれか" }], input: "multi", options: [["new", "未対応"], ["recall", "再架電"]] },
-  dm_response: { label: "DMの反応", ops: [{ op: "in", label: "いずれか" }, { op: "not_in", label: "以外" }], input: "multi", options: Object.entries(DM_RESPONSE_LABEL) },
-  consent_status: { label: "利用許諾状況", ops: [{ op: "in", label: "いずれか" }], input: "multi", options: [["granted", "許諾済"], ["unknown", "未確認"]] },
-};
 
 const DEFAULT_RULE = (): Rule => ({ field: "area_pref", operator: "in", value: [] });
 
