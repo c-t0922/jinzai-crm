@@ -16,7 +16,7 @@ import { DM_BOOKING_DEFAULT, type DmBooking } from "@/lib/dm-booking";
 import { SmsInboundButton } from "@/features/dm/sms-inbound-button";
 import { getSmsProvider } from "@/server/integrations/sms";
 import type { DmSettings } from "@/server/domain/dm/actions";
-import { STATUS_BADGE, type CampaignRow } from "@/features/dm/shared";
+import { DmStatusBadge, type CampaignRow } from "@/features/dm/shared";
 
 export const metadata: Metadata = { title: "DM配信" };
 export const dynamic = "force-dynamic";
@@ -57,7 +57,7 @@ export default async function DmPage() {
       />
       <PageBody className="space-y-4">
         <ol className="grid grid-cols-1 gap-2 text-sm md:grid-cols-4">
-          {["送る相手を決め、宛名入りの文面（スカウト風）で送る", "今日の分を送信（1日の上限まで）", "本人が専用ページを開く（＝開封）・カレンダーで電話の日時を予約", "予約・ページを見た人で架電リストを作り、架電センターで電話"].map((t, i) => (
+          {["送る相手を決め、宛名入りの文面（スカウト風）で送る", "今回送る人数を決めて送信。残りは別の日に追加配信（全員に送ると配信完了）", "本人が専用ページを開く（＝開封）・カレンダーで電話の日時を予約", "予約・ページを見た人で架電リストを作り、架電センターで電話"].map((t, i) => (
             <li key={t} className="flex items-start gap-2 rounded-lg border border-border bg-white p-3">
               <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-white">{i + 1}</span><span>{t}</span>
             </li>
@@ -74,15 +74,17 @@ export default async function DmPage() {
               <EmptyState title="配信はまだありません" description="「新しい配信」から送る相手と文面を決めてください" />
             ) : (
               <Table>
-                <THead><tr><TH>配信名</TH><TH>種類</TH><TH>状態</TH><TH className="text-right">対象</TH><TH className="text-right">送信済み</TH><TH className="text-right">開封（ページ閲覧）</TH><TH className="text-right">開封率</TH><TH className="text-right">予約・電話希望</TH><TH className="text-right">反応率</TH><TH className="text-right">不要・配信停止</TH><TH>作成</TH></tr></THead>
+                <THead><tr><TH>配信名</TH><TH>種類</TH><TH>状態</TH><TH className="text-right">対象者</TH><TH className="text-right">配信済み</TH><TH className="text-right">残り</TH><TH className="text-right">失敗</TH><TH className="text-right">開封（ページ閲覧）</TH><TH className="text-right">開封率</TH><TH className="text-right">予約・電話希望</TH><TH className="text-right">反応率</TH><TH className="text-right">不要・配信停止</TH><TH>作成</TH></tr></THead>
                 <TBody>
                   {list.map((c) => (
                     <TR key={c.id}>
                       <TD><Link href={`/dm/${c.id}`} className="font-medium hover:text-accent-blue">{c.name}</Link></TD>
                       <TD>{c.channel === "sms" ? <Badge tone="violet">SMS</Badge> : <Badge>メール</Badge>}</TD>
-                      <TD>{STATUS_BADGE[c.status]}</TD>
+                      <TD><DmStatusBadge row={c} /></TD>
                       <TD className="tabular text-right">{fmtNum(c.targetCount)}</TD>
                       <TD className="tabular text-right">{fmtNum(c.sent)}</TD>
+                      <TD className="tabular text-right font-medium">{fmtNum(c.remaining)}</TD>
+                      <TD className="tabular text-right">{c.failed ? <span className="text-rose-700">{fmtNum(c.failed)}</span> : "0"}</TD>
                       <TD className="tabular text-right">{fmtNum(c.opened)}</TD>
                       <TD className="tabular text-right">{fmtPct(ratio(c.opened, c.sent))}</TD>
                       <TD className="tabular text-right font-semibold text-primary">{fmtNum(c.callWanted)}{c.replied ? <span className="ml-1 text-xs font-normal text-amber-700">＋返信{fmtNum(c.replied)}</span> : null}</TD>

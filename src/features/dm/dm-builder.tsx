@@ -10,6 +10,7 @@ import { fmtNum } from "@/lib/format";
 import { PLACEHOLDER_LAST_NAME, hasNamePlaceholder, personalize } from "@/lib/dm-email";
 import { DM_TEMPLATES } from "@/lib/dm-templates";
 import { buildDmSms, SMS_BODY_MAX, smsSegments } from "@/lib/dm-sms";
+import { DM_MAX_TARGETS } from "@/lib/dm-progress";
 import { cn } from "@/lib/utils";
 import { GroupEditor, clean, type Group } from "@/features/call-lists/list-builder";
 import { createCampaign, previewDm, sendTestDm, type DmChannel, type DmPreview } from "@/server/domain/dm/actions";
@@ -26,7 +27,6 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
   const [name, setName] = useState("");
   const [subject, setSubject] = useState(DM_TEMPLATES[0].subject);
   const [body, setBody] = useState(DM_TEMPLATES[0].email);
-  const [limit, setLimit] = useState(smsDailyLimit);
   const [callerId, setCallerId] = useState(callers.length === 1 ? callers[0].id : "");
   const [pending, start] = useTransition();
   const [testTo, setTestTo] = useState("");
@@ -47,7 +47,10 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
     return () => clearTimeout(t);
   }, [json, channel]);
 
-  const targets = Math.min(preview?.eligible ?? 0, limit || 0);
+  // 条件に合う送れる人を全員、この配信の対象として確定する（何日かに分けて送り切る。P2-DM-14）
+  const targets = preview?.eligible ?? 0;
+  const tooMany = targets > DM_MAX_TARGETS;
+  const perDay = channel === "sms" ? smsDailyLimit : dailyLimit;
   const isSms = channel === "sms";
   const smsSample = buildDmSms({ body: smsBody, lastName: "山田", senderName: senderName || "（送信者名）", origin, token: "x".repeat(24) });
   const smsLen = [...smsBody].length;
@@ -77,7 +80,7 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
       <div className="space-y-4">
         <div className="inline-flex rounded-lg border border-border bg-white p-1" role="radiogroup" aria-label="送る方法">
           {([["sms", "SMS（Android 端末から）"], ["email", "メール"]] as const).map(([v, l]) => (
-            <button key={v} type="button" role="radio" aria-checked={channel === v} onClick={() => { setChannel(v); setLimit(v === "sms" ? smsDailyLimit : dailyLimit); }}
+            <button key={v} type="button" role="radio" aria-checked={channel === v} onClick={() => setChannel(v)}
               className={cn("rounded-md px-4 py-1.5 text-sm", channel === v ? "bg-primary text-white" : "text-slate-600 hover:bg-slate-50")}>{l}</button>
           ))}
         </div>
@@ -172,16 +175,20 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
             <form className="space-y-3" onSubmit={(e) => {
               e.preventDefault();
               start(async () => {
-                const r = await createCampaign({ channel, name, subject: isSms ? "" : subject, body: isSms ? smsBody : body, limit, filter: JSON.parse(json), callerId: callerId || null });
+                const r = await createCampaign({ channel, name, subject: isSms ? "" : subject, body: isSms ? smsBody : body, limit: DM_MAX_TARGETS, filter: JSON.parse(json), callerId: callerId || null });
                 if (!r.ok) return void toast.error(r.error);
                 toast.success("配信を作成しました。次の画面で送信します");
                 router.push(`/dm/${r.data}`);
               });
             }}>
               <Field label="配信名（社内用）" htmlFor="dm-cname"><Input id="dm-cname" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="例：東京・30代・12月第1週" /></Field>
-              <Field label="最大件数" htmlFor="dm-max" hint={isSms ? `問い合わせが新しい人から順に選びます。全端末で1日 ${fmtNum(smsDailyLimit)} 通まで送れます` : `問い合わせが新しい人から順に選びます。1日 ${fmtNum(dailyLimit)} 通まで送れます`}>
-                <Input id="dm-max" type="number" min={1} max={10000} value={limit} onChange={(e) => setLimit(Number(e.target.value))} />
-              </Field>
+              <div className="rounded-md border border-border bg-slate-50 px-3 py-2 text-sm" data-testid="dm-target-note">
+                <p>配信対象者 <span className="tabular font-semibold">{loading ? "…" : fmtNum(targets)}</span> 人（条件に合う全員）</p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {tooMany ? null : targets > perDay ? `1日 ${fmtNum(perDay)} 通までなので、約 ${fmtNum(Math.ceil(targets / perDay))} 日に分けて送ります。送った人には同じ配信を二度送りません。` : "作成した後、送る人数を決めて送信します。"}
+                </p>
+                {tooMany ? <p role="alert" className="mt-0.5 text-xs text-rose-600">1つの配信は {fmtNum(DM_MAX_TARGETS)} 人までです。都道府県などで絞ってください。</p> : null}
+              </div>
               <Field label="ページを開いた人を架電する担当" htmlFor="dm-caller" hint="専用ページを開いた人・予約した人は、この担当の架電センターに自動で並びます（予約した人は予約時刻から）">
                 <Select id="dm-caller" value={callerId} onChange={(e) => setCallerId(e.target.value)}>
                   <option value="">あとで決める（自動で割り当てない）</option>
@@ -189,7 +196,7 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
                 </Select>
               </Field>
               {!canSend ? <p role="alert" className="text-xs text-rose-600">送信者情報が未設定です。DM配信の画面で先に設定してください（作成はできますが送信できません）。</p> : null}
-              <Button type="submit" className="w-full" disabled={pending || !name.trim() || !nameOk || (isSms ? !smsBody.trim() || smsLen > SMS_BODY_MAX : !subject.trim() || !body.trim()) || targets === 0}>
+              <Button type="submit" className="w-full" disabled={pending || !name.trim() || !nameOk || (isSms ? !smsBody.trim() || smsLen > SMS_BODY_MAX : !subject.trim() || !body.trim()) || targets === 0 || tooMany}>
                 {pending ? <Loader2 className="animate-spin" /> : <Send />} {fmtNum(targets)} 人で配信を作成
               </Button>
               <p className="text-xs text-slate-500">作成しただけでは送信されません。</p>

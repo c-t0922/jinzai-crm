@@ -333,6 +333,7 @@ select lives_ok($$select dm_campaign_set_caller((select cid from sms_t), (select
 select pg_temp.logout();
 create temp table route_r as select r.id, r.contact_id, r.token from dm_recipients r
   where r.campaign_id = (select cid from sms_t) and r.opened_at is null and r.response is null limit 1;
+update dm_recipients set status = 'sending', claimed_at = now() where id = (select id from route_r) and status = 'queued';
 update dm_recipients set status = 'sent', sent_at = now() where id = (select id from route_r);
 select is((select count(*)::int from route_r), 1, '開封前の宛先がある');
 select ok(dm_mark_opened((select token from route_r)), '専用ページを開く');

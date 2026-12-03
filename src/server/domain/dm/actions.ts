@@ -10,6 +10,7 @@ import { getMailProvider } from "@/server/integrations/mail";
 import { getSmsProvider } from "@/server/integrations/sms";
 import type { DmBooking } from "@/lib/dm-booking";
 import { buildDmSms, SMS_BODY_MAX, SMS_HOURS } from "@/lib/dm-sms";
+import { DM_MAX_TARGETS } from "@/lib/dm-progress";
 
 type R<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -53,7 +54,7 @@ const createSchema = z
     name: z.string().trim().min(1).max(80),
     subject: z.string().trim().max(120),
     body: z.string().trim().min(1).max(4000),
-    limit: z.number().int().min(1).max(10000),
+    limit: z.number().int().min(1).max(DM_MAX_TARGETS),
     filter: ruleSchema,
     callerId: z.uuid().nullish(),
   })
@@ -106,6 +107,21 @@ export async function setCampaignStatus(id: string, status: "ready" | "paused" |
     if (error) throw new Error(error.message);
     revalidatePath(`/dm/${id}`);
     return { ok: true, data: null };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** 送信に失敗した人を未送信に戻す（次の追加配信で再送される）。結果不明・3 回失敗した人は戻さない。戻した人数を返す */
+export async function retryFailed(id: string): Promise<R<number>> {
+  try {
+    await authorize("dm.manage");
+    const supabase = await createSupabaseServer();
+    const { data, error } = await supabase.rpc("dm_campaign_retry_failed", { p_campaign: z.uuid().parse(id) });
+    if (error) throw new Error(error.message);
+    revalidatePath(`/dm/${id}`);
+    revalidatePath("/dm");
+    return { ok: true, data: Number(data ?? 0) };
   } catch (e) {
     return fail(e);
   }
@@ -168,17 +184,25 @@ export async function saveDmBooking(input: DmBooking): Promise<R<null>> {
   }
 }
 
-export type BatchResult = { sent: number; failed: number; reason: "daily_limit" | "done" | "paused" | "ready" | null; live: boolean };
+/**
+ * 送信を止めた理由。daily_limit＝今日の上限、done＝配信完了、paused＝一時停止中、
+ * busy＝未送信の人は別の画面・処理が送信中、failed_left＝未送信は 0 で失敗した人だけ残っている（再送できる）
+ */
+export type BatchResult = { sent: number; failed: number; reason: "daily_limit" | "done" | "paused" | "ready" | "busy" | "failed_left" | null; live: boolean };
+
+const maxSchema = z.number().int().min(1).max(DM_MAX_TARGETS).nullish();
 
 /**
  * 1 回の呼び出しで最大 25 通を送る（サーバー関数の制限時間内に収めるため）。画面側が繰り返し呼ぶ。
  * 送信直前に DB 側で許諾・架電禁止・配信停止を再確認し、取り出した行だけ送る（二重送信しない）。
  * 宛先・氏名はログに出さない。
  */
-export async function sendBatch(campaignId: string): Promise<R<BatchResult>> {
+export async function sendBatch(campaignId: string, max?: number | null): Promise<R<BatchResult>> {
   try {
     await authorize("dm.manage");
     const id = z.uuid().parse(campaignId);
+    // 今回送信する人数の残り（画面で決めた人数を超えて取り出さない）
+    const left = maxSchema.parse(max) ?? 25;
     const provider = getMailProvider();
     if (!provider) throw new AppError("MAIL_NOT_SET", "メール送信サービスの鍵（BREVO_API_KEY）が設定されていません");
     const supabase = await createSupabaseServer();
@@ -189,7 +213,7 @@ export async function sendBatch(campaignId: string): Promise<R<BatchResult>> {
     const { data: camp } = await supabase.from("dm_campaigns").select("subject, body").eq("id", id).maybeSingle();
     if (!camp) throw new AppError("NOT_FOUND", "配信が見つかりません");
 
-    const { data: claimed, error } = await supabase.rpc("dm_claim_batch", { p_campaign: id, p_limit: 25 });
+    const { data: claimed, error } = await supabase.rpc("dm_claim_batch", { p_campaign: id, p_limit: Math.min(25, left) });
     if (error) throw new Error(error.message);
     const { items, reason } = claimed as { items: { id: string; token: string; email: string; lastName: string }[]; reason: BatchResult["reason"] };
     const origin = await siteOrigin();
@@ -224,10 +248,11 @@ export type SmsBatchResult = BatchResult & { intervalSeconds: number };
  * SMS：1 回の呼び出しで端末ごとに 1 通ずつ送る。画面側が「送信間隔」秒あけて繰り返し呼ぶ（キャリアの迷惑判定を避けるため）。
  * 端末ごとの 1 日上限・除外条件は DB 側で確認する。番号・本文はログに出さない。
  */
-export async function sendSmsBatch(campaignId: string): Promise<R<SmsBatchResult>> {
+export async function sendSmsBatch(campaignId: string, max?: number | null): Promise<R<SmsBatchResult>> {
   try {
     await authorize("dm.manage");
     const id = z.uuid().parse(campaignId);
+    const left = maxSchema.parse(max) ?? null;
     const provider = getSmsProvider();
     if (!provider) throw new AppError("SMS_NOT_SET", "SMS 送信用の端末（SMS_GATEWAY_ACCOUNTS）が設定されていません");
     // 開発用（実際には送らない）では時間帯の制限をかけない
@@ -241,7 +266,7 @@ export async function sendSmsBatch(campaignId: string): Promise<R<SmsBatchResult
     if (!camp || camp.channel !== "sms") throw new AppError("NOT_FOUND", "配信が見つかりません");
 
     const devices = provider.devices().map((d) => d.key);
-    const { data: claimed, error } = await supabase.rpc("dm_claim_sms_batch", { p_campaign: id, p_devices: devices, p_per_call: 1 });
+    const { data: claimed, error } = await supabase.rpc("dm_claim_sms_batch", { p_campaign: id, p_devices: devices, p_per_call: 1, p_max: left });
     if (error) throw new Error(error.message);
     const { items, reason } = claimed as { items: { id: string; token: string; phone: string | null; lastName: string; deviceKey: string }[]; reason: BatchResult["reason"] };
     const origin = await siteOrigin();

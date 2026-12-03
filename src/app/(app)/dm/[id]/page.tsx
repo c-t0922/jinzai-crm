@@ -15,7 +15,9 @@ import { CAREER_TIMING_LABEL, DM_RESPONSE_LABEL, PREFERRED_TIME_LABEL, senderRea
 import { DmSendPanel } from "@/features/dm/dm-send-panel";
 import { DmCallerPanel } from "@/features/dm/dm-caller";
 import { getSmsProvider } from "@/server/integrations/sms";
-import { STATUS_BADGE, type CampaignRow } from "@/features/dm/shared";
+import { DmStatusBadge, type CampaignRow } from "@/features/dm/shared";
+import { describeFilter } from "@/lib/filter-fields";
+import { DM_STATE_LABEL, dmProgress } from "@/lib/dm-progress";
 
 export const metadata: Metadata = { title: "DM配信の詳細" };
 
@@ -30,7 +32,7 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const supabase = await createSupabaseServer();
-  const [{ data: rows }, { data: resp }, { data: rule }, { data: today }, { data: smsTodayRaw }, { data: camp }, { data: callers }] = await Promise.all([
+  const [{ data: rows }, { data: resp }, { data: rule }, { data: today }, { data: smsTodayRaw }, { data: camp }, { data: callers }, { data: roundsRaw }] = await Promise.all([
     supabase.rpc("dm_campaign_stats", { p_campaign: id }),
     supabase.rpc("dm_responders", { p_campaign: id, p_limit: 500 }),
     supabase.from("call_rules").select("value").eq("key", "dm_settings").maybeSingle(),
@@ -38,6 +40,7 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
     supabase.rpc("dm_sms_sent_today"),
     supabase.from("dm_campaigns").select("caller_id").eq("id", id).maybeSingle(),
     supabase.rpc("dm_callers"),
+    supabase.rpc("dm_campaign_rounds", { p_campaign: id }),
   ]);
   const c = ((rows ?? []) as CampaignRow[])[0];
   if (!c) notFound();
@@ -53,17 +56,73 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
   const canSend = isSms ? !!(sms && String(s.sender_name ?? "").trim() && String(s.sender_address ?? "").trim() && String(s.sender_contact ?? "").trim()) : ok;
   const responders = (resp ?? []) as Responder[];
   const sentPct = (n: number) => (c.sent ? fmtPct(ratio(n, c.sent)) : "未計測");
+  const pg = dmProgress(c);
+  const conditions = describeFilter(c.filter);
+  const rounds = (roundsRaw ?? []) as { day: string; sent: number; failed: number }[];
   return (
     <>
       <PageHeader
         title={c.name}
         description={isSms ? "SMS（Android 端末から送信）" : `メール・件名：${c.subject}`}
-        actions={<>{STATUS_BADGE[c.status]}<Link href="/dm" className="text-sm text-slate-500 hover:text-accent-blue">一覧へ戻る</Link></>}
+        actions={<><DmStatusBadge row={c} /><Link href="/dm" className="text-sm text-slate-500 hover:text-accent-blue">一覧へ戻る</Link></>}
       />
       <PageBody className="space-y-4">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
-          <StatTile label="対象" value={fmtNum(c.targetCount)} sub={`送信待ち ${fmtNum(c.queued)}`} />
-          <StatTile label="送信済み" value={fmtNum(c.sent)} sub={c.failed || c.skipped ? `失敗 ${fmtNum(c.failed)}・除外 ${fmtNum(c.skipped)}` : undefined} />
+        <Card>
+          <CardHeader>
+            <CardTitle>配信の進み具合</CardTitle>
+            <span className="tabular text-xs text-slate-500">今日あと {fmtNum(room)} {isSms ? "件（全端末）" : "通"}送れます</span>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="dm-progress">
+              {([
+                ["配信対象者数", pg.target, "dm-target", "条件に合った人（作成時に確定）"],
+                ["配信済み人数", pg.sent, "dm-sent", "送信に成功した人"],
+                ["残り配信可能人数", pg.remaining, "dm-remaining", pg.unsendable ? `送れない ${fmtNum(pg.unsendable)} 人を除く` : "対象者数 − 配信済み"],
+                ["配信失敗人数", pg.failed, "dm-failed", pg.failed ? `うち再送できる ${fmtNum(pg.failedRetryable)} 人` : "—"],
+              ] as const).map(([label, v, tid, sub]) => (
+                <div key={label} className="rounded-lg border border-border bg-white p-3">
+                  <dt className="text-xs font-medium text-slate-500">{label}</dt>
+                  <dd className="tabular mt-1 text-2xl font-semibold tracking-tight" data-testid={tid}>{fmtNum(v)}<span className="ml-0.5 text-sm font-normal text-slate-500">人</span></dd>
+                  <p className="mt-0.5 text-xs text-slate-500">{sub}</p>
+                </div>
+              ))}
+              <div className="col-span-2 rounded-lg border border-border bg-white p-3 sm:col-span-1">
+                <dt className="text-xs font-medium text-slate-500">配信ステータス</dt>
+                <dd className="mt-1.5" data-testid="dm-status"><DmStatusBadge row={c} /></dd>
+                <p className="mt-1 text-xs text-slate-500">{c.lastSentAt ? `最終送信 ${fmtDateTime(c.lastSentAt)}` : "まだ送っていません"}</p>
+              </div>
+            </dl>
+            <div>
+              <div className="h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="配信の進み具合" aria-valuemin={0} aria-valuemax={pg.target} aria-valuenow={pg.sent}>
+                <div className="h-full rounded-full bg-primary" style={{ width: `${(pg.rate ?? 0) * 100}%` }} />
+              </div>
+              <p className="tabular mt-1 text-xs text-slate-500">{pg.rate === null ? "対象者がいません" : `${fmtPct(pg.rate)} 送信済み（${DM_STATE_LABEL[pg.state]}）`}</p>
+            </div>
+            <div className="text-sm">
+              <p className="text-xs font-medium text-slate-500">絞り込み条件</p>
+              {conditions.length ? (
+                <ul className="mt-1 flex flex-wrap gap-1.5" data-testid="dm-conditions">
+                  {conditions.map((t) => <li key={t} className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{t}</li>)}
+                </ul>
+              ) : <p className="mt-1 text-xs text-slate-600">条件なし（送れる人全員）</p>}
+            </div>
+            <DmSendPanel id={c.id} channel={c.channel} status={c.status} queued={c.queued} failedRetryable={c.failedRetryable} sentSoFar={c.sent + c.failed} roomToday={room} senderOk={canSend} />
+            {rounds.length ? (
+              <details className="rounded-md border border-border p-3 text-sm" open={rounds.length > 1}>
+                <summary className="cursor-pointer text-xs font-medium text-slate-600">日ごとの送信（{fmtNum(rounds.length)}日）</summary>
+                <ul className="mt-2 grid grid-cols-1 gap-1 text-xs sm:grid-cols-2">
+                  {rounds.map((r) => <li key={r.day} className="tabular flex justify-between rounded bg-slate-50 px-2 py-1"><span>{r.day.replaceAll("-", "/")}</span><span>成功 {fmtNum(r.sent)} 人{r.failed ? `・失敗 ${fmtNum(r.failed)} 人` : ""}</span></li>)}
+                </ul>
+              </details>
+            ) : null}
+            <details className="rounded-md border border-border bg-slate-50 p-3 text-sm">
+              <summary className="cursor-pointer text-xs font-medium text-slate-600">本文を確認</summary>
+              <p className="mt-2 whitespace-pre-wrap text-slate-700">{c.body}</p>
+            </details>
+          </CardContent>
+        </Card>
+
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
           <StatTile label="開封（専用ページを見た）" value={c.sent ? fmtNum(c.opened) : "未計測"} sub={c.sent ? `開封率 ${sentPct(c.opened)}` : undefined} testId="dm-opened" />
           <StatTile label="予約・電話希望" value={c.sent ? fmtNum(c.callWanted) : "未計測"} sub={c.sent ? `うち日時の予約 ${fmtNum(c.booked)}・反応率 ${sentPct(c.callWanted)}` : undefined} testId="dm-call-wanted" />
           <StatTile label="返信あり（要確認）" value={c.sent ? fmtNum(c.replied) : "未計測"} />
@@ -76,17 +135,6 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
           <CardContent className="space-y-2">
             <DmCallerPanel id={c.id} callerId={(camp?.caller_id as string | null) ?? null} callers={(callers ?? []) as { id: string; name: string }[]} />
             <p className="text-xs text-slate-500">専用ページを開いた人・予約した人・SMSで返信した人は、この担当の架電センターに自動で並びます（予約した人は予約時刻から）。</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader><CardTitle>送信</CardTitle><span className="tabular text-xs text-slate-500">今日あと {fmtNum(room)} {isSms ? "件（全端末）" : "通"}送れます</span></CardHeader>
-          <CardContent className="space-y-3">
-            <DmSendPanel id={c.id} channel={c.channel} status={c.status} queued={c.queued} roomToday={room} senderOk={canSend} />
-            <details className="rounded-md border border-border bg-slate-50 p-3 text-sm">
-              <summary className="cursor-pointer text-xs font-medium text-slate-600">本文を確認</summary>
-              <p className="mt-2 whitespace-pre-wrap text-slate-700">{c.body}</p>
-            </details>
           </CardContent>
         </Card>
 

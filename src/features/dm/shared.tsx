@@ -1,12 +1,16 @@
 import { Badge } from "@/components/ui/badge";
+import { DM_STATE_LABEL, dmProgress, type DmCounts } from "@/lib/dm-progress";
 
-export type CampaignRow = {
-  id: string; name: string; channel: "email" | "sms"; subject: string; body: string; status: string; targetCount: number; createdAt: string;
-  queued: number; sending: number; sent: number; opened: number; booked: number; failed: number; skipped: number; callWanted: number; replied: number; notInterested: number; optOut: number;
+export type CampaignRow = DmCounts & {
+  id: string; name: string; channel: "email" | "sms"; subject: string; body: string; createdAt: string; filter: unknown;
+  remaining: number; lastSentAt: string | null;
+  opened: number; booked: number; callWanted: number; replied: number; notInterested: number; optOut: number;
 };
 
-export const STATUS_BADGE: Record<string, React.ReactNode> = {
-  ready: <Badge tone="blue">送信可能</Badge>,
-  paused: <Badge tone="amber">一時停止</Badge>,
-  done: <Badge tone="emerald">完了</Badge>,
-};
+const STATE_TONE = { not_started: "slate", sending: "blue", paused: "amber", done: "emerald" } as const;
+
+/** 配信ステータス（未配信／配信中／一時停止／配信完了） */
+export function DmStatusBadge({ row }: { row: DmCounts }) {
+  const st = dmProgress(row).state;
+  return <Badge tone={STATE_TONE[st]}>{DM_STATE_LABEL[st]}</Badge>;
+}

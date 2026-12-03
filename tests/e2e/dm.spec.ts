@@ -17,16 +17,34 @@ test.describe("DM 配信", () => {
     await page.getByRole("button", { name: "東京都" }).click();
     await expect(page.getByTestId("dm-eligible")).not.toHaveText("—");
     await page.fill("#dm-cname", "E2E 東京");
-    await page.fill("#dm-max", "3");
+    // 条件に合う全員が対象（P2-DM-14）
     // 開いた人・予約した人を架電する担当（P2-DM-06）
     const [caller] = await sql<{ id: string }>("select id from users where email = 'caller02@example.test'");
     await page.selectOption("#dm-caller", caller.id);
-    await page.getByRole("button", { name: /3 人で配信を作成/ }).click();
+    const eligible = Number((await page.getByTestId("dm-eligible").innerText()).replace(/[^\d]/g, ""));
+    await page.getByRole("button", { name: /人で配信を作成/ }).click();
     await page.waitForURL(/\/dm\/[0-9a-f-]{36}$/);
     const campaignId = page.url().split("/").pop()!;
+    await expect(page.getByTestId("dm-target")).toContainText(eligible.toLocaleString("ja-JP"));
+    await expect(page.getByTestId("dm-status")).toContainText("未配信");
 
+    // 1 回目：2 人だけ送る → 配信済み 2・残り 対象者数−2
+    await page.fill("#dm-count", "2");
     await page.getByTestId("dm-send").click();
-    await expect(page.getByText(/3通送信/)).toBeVisible();
+    await expect(page.getByText(/今回の 2通を送信しました/)).toBeVisible();
+    await expect(page.getByTestId("dm-sent")).toContainText("2");
+    await expect(page.getByTestId("dm-remaining")).toContainText((eligible - 2).toLocaleString("ja-JP"));
+    await expect(page.getByTestId("dm-status")).toContainText("配信中");
+    // 2 回目（追加配信）：残りから 1 人 → 配信済み 3。前回の 2 人には送らない
+    await page.fill("#dm-count", "1");
+    await expect(page.getByTestId("dm-send")).toContainText("1 人に追加配信");
+    await page.getByTestId("dm-send").click();
+    await expect(page.getByText(/今回の 1通を送信しました/)).toBeVisible();
+    await expect(page.getByTestId("dm-sent")).toContainText("3");
+    await expect(page.getByTestId("dm-remaining")).toContainText((eligible - 3).toLocaleString("ja-JP"));
+    const [dup] = await sql<{ n: number; sent: number }>(
+      "select count(*)::int as sent, (count(*) - count(distinct contact_id))::int as n from dm_recipients where campaign_id = $1 and status = 'sent'", [campaignId]);
+    expect(dup).toEqual({ n: 0, sent: 3 });
     const [rcp, rcp2, rcp3] = await sql<{ token: string; contact_id: string; last_name: string }>(
       "select r.token, r.contact_id, c.last_name from dm_recipients r join contacts c on c.id = r.contact_id where r.campaign_id = $1 and r.status = 'sent' order by r.id limit 3", [campaignId]);
     expect(rcp && rcp2 && rcp3).toBeTruthy();
@@ -128,14 +146,14 @@ test.describe("DM 配信", () => {
     await expect(page.getByTestId("dm-eligible")).not.toHaveText("—");
     await expect(page.getByText("配信停止は「停止」と返信")).toBeVisible();
     await page.fill("#dm-cname", "E2E SMS 神奈川");
-    await page.fill("#dm-max", "3");
-    await page.getByRole("button", { name: /3 人で配信を作成/ }).click();
+    await page.getByRole("button", { name: /人で配信を作成/ }).click();
     await page.waitForURL(/\/dm\/[0-9a-f-]{36}$/);
     const campaignId = page.url().split("/").pop()!;
 
+    await page.fill("#dm-count", "3");
     await page.getByTestId("dm-send").click();
     await expect(page.getByText(/次の送信まで/)).toBeVisible();
-    await expect(page.getByText(/3件送信/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/今回の 3件を送信しました/)).toBeVisible({ timeout: 30_000 });
     const devices = await sql<{ device_key: string }>("select distinct device_key from dm_recipients where campaign_id = $1 and status = 'sent'", [campaignId]);
     expect(devices.length).toBe(2);
 
