@@ -1,6 +1,6 @@
 -- RLS・権限の検証（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(152);
+select plan(157);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -27,10 +27,16 @@ grant select on t to authenticated;
 select pg_temp.logout();
 set local role anon;
 select throws_ok('select count(*) from contacts', '42501', null, '匿名は顧客テーブルにアクセスできない');
+-- アプリ名（app_brand）だけは未ログインでも読める（ログイン画面に出すため）。他の設定は読めない・書けない
+select is((select count(*)::int from call_rules where key = 'app_brand'), 1, '匿名でもアプリ名は読める');
+select is((select count(*)::int from call_rules where key <> 'app_brand'), 0, '匿名はアプリ名以外の設定を読めない');
+select throws_ok($$update call_rules set value = '{"name":"x","tagline":"","mark":"x"}' where key = 'app_brand'$$, '42501', null, '匿名はアプリ名を変更できない');
 reset role;
 
 -- ---------- 架電担当 ----------
 select pg_temp.login('caller01@example.test');
+select is((select count(*)::int from call_rules where key in ('app_brand', 'nav_layout')), 2, 'ログイン後はアプリ名・メニューの並びを読める');
+select is_empty($$update call_rules set value = '[]' where key = 'nav_layout' returning key$$, '架電担当はメニューの並びを変更できない');
 select ok((select count(*) from contacts where id = (select c1 from t)) = 1, '架電担当は自分の担当顧客を見られる');
 select is((select count(*) from contacts where id = (select c2 from t))::int, 0, '架電担当は他人の担当顧客を見られない');
 select is((select count(*) from call_logs where user_id = (select u2 from t))::int, 0, '架電担当は他人の通話ログを見られない');

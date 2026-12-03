@@ -2,13 +2,18 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Toaster } from "sonner";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
+import { getBrand } from "@/server/settings/app-settings";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: { default: "人材CRM", template: "%s | 人材CRM" },
-  description: "人材事業専用CRM",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // アプリ名は管理者設定で変えられる（タブの題名にも反映）
+  const { name } = await getBrand();
+  return {
+    title: { default: name, template: `%s | ${name}` },
+    description: "人材事業専用CRM",
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // 接続先を実行時に読むため、ビルド時の静的生成をしない（全画面がもともと動的描画）

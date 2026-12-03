@@ -3,15 +3,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
-  LayoutDashboard, PhoneCall, Users, ListChecks, CalendarCheck, CalendarDays, CheckSquare, UserRound, MessagesSquare, Briefcase, Building2, KanbanSquare, JapaneseYen, LineChart, Trophy, ListOrdered, Clock, Route, UserCog, UsersRound, Target, Database, Globe, Headphones, FileText, SlidersHorizontal, ShieldCheck, ScrollText, Upload, Mail, BellRing, Circle,
+  LayoutDashboard, PhoneCall, Users, ListChecks, CalendarCheck, CalendarDays, CheckSquare, UserRound, MessagesSquare, Briefcase, Building2, KanbanSquare, JapaneseYen, LineChart, Trophy, ListOrdered, Clock, Route, UserCog, UsersRound, Target, Database, Globe, Headphones, FileText, SlidersHorizontal, ShieldCheck, ScrollText, Upload, Mail, BellRing, Palette, Circle,
   ChevronDown, ChevronsLeft, ChevronsRight, Menu, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { can, type Role } from "@/lib/permissions";
-import { MOBILE_TABS, NAV, type NavItem } from "./nav";
+import { MOBILE_TABS, type NavGroup, type NavItem } from "./nav";
+import type { AppBrand } from "@/lib/app-brand";
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  LayoutDashboard, PhoneCall, Users, ListChecks, CalendarCheck, CalendarDays, CheckSquare, UserRound, MessagesSquare, Briefcase, Building2, KanbanSquare, JapaneseYen, LineChart, Trophy, ListOrdered, Clock, Route, UserCog, UsersRound, Target, Database, Globe, Headphones, FileText, SlidersHorizontal, ShieldCheck, ScrollText, Upload, Mail, BellRing, Circle,
+  LayoutDashboard, PhoneCall, Users, ListChecks, CalendarCheck, CalendarDays, CheckSquare, UserRound, MessagesSquare, Briefcase, Building2, KanbanSquare, JapaneseYen, LineChart, Trophy, ListOrdered, Clock, Route, UserCog, UsersRound, Target, Database, Globe, Headphones, FileText, SlidersHorizontal, ShieldCheck, ScrollText, Upload, Mail, BellRing, Palette, Circle,
 };
 
 function Icon({ name, className }: { name: string; className?: string }) {
@@ -43,17 +44,17 @@ function Item({ i, collapsed, onNavigate, path }: { i: NavItem; collapsed: boole
   );
 }
 
-function NavList({ roles, collapsed, onNavigate }: { roles: Role[]; collapsed: boolean; onNavigate?: () => void }) {
+function NavList({ nav, roles, collapsed, onNavigate }: { nav: NavGroup[]; roles: Role[]; collapsed: boolean; onNavigate?: () => void }) {
   const path = usePathname();
   const [showSoon, setShowSoon] = useState(false);
-  const soon = NAV.flatMap((g) => g.items).filter((i) => i.phase && i.phase > 1 && can(roles, i.perm));
+  const soon = nav.flatMap((g) => g.items).filter((i) => i.phase && i.phase > 1 && can(roles, i.perm));
   return (
     <nav aria-label="メインメニュー" className="flex-1 overflow-y-auto px-2 py-3">
-      {NAV.map((g) => {
+      {nav.map((g, gi) => {
         const items = g.items.filter((i) => can(roles, i.perm) && !(i.phase && i.phase > 1));
         if (!items.length) return null;
         return (
-          <div key={g.label} className="mb-4">
+          <div key={`${gi}-${g.label}`} className="mb-4">
             {!collapsed ? <p className="mb-1 px-2.5 text-[11px] font-medium tracking-wide text-slate-400/80">{g.label}</p> : <div className="mx-2 mb-1 border-t border-white/10" />}
             <ul className="space-y-0.5">
               {items.map((i) => <Item key={i.href} i={i} collapsed={collapsed} onNavigate={onNavigate} path={path} />)}
@@ -83,22 +84,22 @@ function NavList({ roles, collapsed, onNavigate }: { roles: Role[]; collapsed: b
   );
 }
 
-function Brand({ collapsed }: { collapsed: boolean }) {
+function Brand({ brand, collapsed }: { brand: AppBrand; collapsed: boolean }) {
   return (
-    <Link href="/dashboard" className={cn("flex h-12 items-center gap-2 border-b border-white/10 px-3", collapsed && "justify-center px-0")} aria-label="ホームへ">
-      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-white text-xs font-bold text-primary">人</span>
-      {!collapsed ? <span className="text-sm font-semibold tracking-wide">人材CRM</span> : null}
+    <Link href="/dashboard" className={cn("flex h-12 items-center gap-2 border-b border-white/10 px-3", collapsed && "justify-center px-0")} aria-label={`${brand.name}（ホームへ）`} title={brand.tagline || undefined}>
+      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-white text-xs font-bold text-primary">{brand.mark}</span>
+      {!collapsed ? <span className="truncate text-sm font-semibold tracking-wide">{brand.name}</span> : null}
     </Link>
   );
 }
 
-export function Sidebar({ roles }: { roles: Role[] }) {
+export function Sidebar({ roles, nav, brand }: { roles: Role[]; nav: NavGroup[]; brand: AppBrand }) {
   const path = usePathname();
   const [collapsed, setCollapsed] = useState(path.startsWith("/call-center"));
   return (
     <aside className={cn("hidden shrink-0 flex-col bg-nav text-white transition-[width] md:flex", collapsed ? "w-14" : "w-56")}>
-      <Brand collapsed={collapsed} />
-      <NavList roles={roles} collapsed={collapsed} />
+      <Brand brand={brand} collapsed={collapsed} />
+      <NavList nav={nav} roles={roles} collapsed={collapsed} />
       <button
         type="button"
         onClick={() => setCollapsed((v) => !v)}
@@ -115,7 +116,7 @@ export function Sidebar({ roles }: { roles: Role[] }) {
  * スマートフォン：画面下のタブ（親指で届く位置に主要 4 画面）＋「メニュー」で全メニュー。
  * 架電センターでは結果入力の操作領域を広く取るため表示しない（左上のメニューから移動）。
  */
-export function MobileNav({ roles }: { roles: Role[] }) {
+export function MobileNav({ roles, nav, brand }: { roles: Role[]; nav: NavGroup[]; brand: AppBrand }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const tabs = MOBILE_TABS.filter((t) => can(roles, t.perm)).slice(0, 4);
@@ -153,12 +154,12 @@ export function MobileNav({ roles }: { roles: Role[] }) {
           <div className="absolute inset-0 bg-slate-900/40" onClick={() => setOpen(false)} />
           <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-rise flex-col bg-nav text-white">
             <div className="flex h-12 items-center justify-between border-b border-white/10 pr-2">
-              <Brand collapsed={false} />
+              <Brand brand={brand} collapsed={false} />
               <button type="button" className="grid size-10 place-items-center" aria-label="メニューを閉じる" onClick={() => setOpen(false)}>
                 <X className="size-5" />
               </button>
             </div>
-            <NavList roles={roles} collapsed={false} onNavigate={() => setOpen(false)} />
+            <NavList nav={nav} roles={roles} collapsed={false} onNavigate={() => setOpen(false)} />
           </aside>
         </div>
       ) : null}

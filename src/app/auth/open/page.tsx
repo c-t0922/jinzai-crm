@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { KeyRound } from "lucide-react";
+import { getBrand } from "@/server/settings/app-settings";
 
 export const metadata: Metadata = { title: "パスワードの設定", robots: { index: false } };
 
@@ -13,7 +14,7 @@ export default async function AuthOpenPage({ searchParams }: { searchParams: Pro
   return (
     <main className="flex min-h-dvh items-center justify-center bg-surface px-4">
       <div className="w-full max-w-sm rounded-lg border border-border bg-white p-6 text-sm shadow-sm">
-        <h1 className="mb-2 text-lg font-semibold text-slate-900">人材CRM のパスワード設定</h1>
+        <h1 className="mb-2 text-lg font-semibold text-slate-900">{(await getBrand()).name} のパスワード設定</h1>
         {ok ? (
           <form method="post" action="/auth/confirm" className="space-y-4">
             <p className="text-slate-600">下のボタンを押すと、パスワードの設定画面に進みます。このリンクは一度だけ使えます。</p>
