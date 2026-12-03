@@ -113,6 +113,52 @@ function Marquee({ items, className, speed = "22s" }: { items: React.ReactNode[]
   );
 }
 
+/** 回る円形のバッジ（文字が円に沿って回る） */
+function Badge({ text, center, className, ring }: { text: string; center: React.ReactNode; className?: string; ring: string }) {
+  return (
+    <span aria-hidden className={cn("lp-badge-in pointer-events-none absolute grid place-items-center rounded-full", className)}>
+      <svg viewBox="0 0 100 100" className="lp-spin absolute inset-0 size-full">
+        <defs><path id={`lp-c-${ring}`} d="M50,50 m-37,0 a37,37 0 1,1 74,0 a37,37 0 1,1 -74,0" /></defs>
+        <text fontSize="11" fontWeight={700} fill="currentColor"><textPath href={`#lp-c-${ring}`} textLength="226" lengthAdjust="spacing">{text}</textPath></text>
+      </svg>
+      <span className="relative text-center leading-none">{center}</span>
+    </span>
+  );
+}
+
+/** スロットのように回って止まる数字（LP②）。読み上げは sr-only の数字 */
+function Reels({ value }: { value: string }) {
+  let c = 0;
+  return (
+    <>
+      <span className="sr-only">{value}</span>
+      <span aria-hidden>
+        {[...value].map((ch, i) => {
+          if (!/\d/.test(ch)) return <span key={i}>{ch}</span>;
+          const col = c++;
+          return (
+            <span key={i} className="lp-reel">
+              <span style={{ "--n": 10 + Number(ch), "--c": col } as React.CSSProperties}>
+                {Array.from({ length: 20 }, (_, k) => <span key={k}>{k % 10}</span>)}
+              </span>
+            </span>
+          );
+        })}
+      </span>
+    </>
+  );
+}
+
+/** 交差する 2 本の帯 */
+function Tapes({ a, b, aClass, bClass }: { a: React.ReactNode[]; b: React.ReactNode[]; aClass: string; bClass: string }) {
+  return (
+    <div className="lp-tapes" aria-hidden>
+      <div className="lp-tape top-[16px] -rotate-[5deg]"><Marquee speed="18s" className={aClass} items={a} /></div>
+      <div className="lp-tape top-[78px] rotate-[4deg]"><Marquee speed="24s" className={cn("[&_.lp-marquee]:[animation-direction:reverse]", bClass)} items={b} /></div>
+    </div>
+  );
+}
+
 /** 実績 2 つ（罫線で区切り、数字そのものを大きく見せる） */
 function Stats({ v }: { v: LpVariant }) {
   return (
@@ -123,7 +169,7 @@ function Stats({ v }: { v: LpVariant }) {
             <dt className="truncate text-[11px] font-semibold tracking-wide text-[var(--muted)]">{s.k}</dt>
             <dd className={cn("mt-1 whitespace-nowrap leading-none", v === 2 ? "text-[var(--accent)]" : "text-[var(--fg)]")}>
               <span className="mr-0.5 text-[13px] font-bold">{s.v.slice(0, 1)}</span>
-              <span className={cn("tabular-nums tracking-tight", v === 1 ? cn(head, "text-[clamp(38px,12vw,52px)]") : cn(num, "text-[clamp(46px,15vw,64px)]"))}><CountUp value={s.v.slice(1)} /></span>
+              <span className={cn("tabular-nums tracking-tight", v === 1 ? cn(head, "text-[clamp(38px,12vw,52px)]") : cn(num, "text-[clamp(46px,15vw,64px)]"))}>{v === 1 ? <CountUp value={s.v.slice(1)} /> : <Reels value={s.v.slice(1)} />}</span>
               <span className="ml-0.5 text-[13px] font-bold">{s.u}</span>
             </dd>
           </div>
@@ -138,21 +184,23 @@ function Stats({ v }: { v: LpVariant }) {
 function Staff({ v }: { v: LpVariant }) {
   if (v === 1) {
     return (
-      <section className="lp-reveal border-t border-[color:var(--line)]! px-5 py-7" aria-labelledby="lp-staff">
-        <h2 id="lp-staff" className="flex items-baseline gap-2">
-          <span className="text-[12px] font-semibold text-[var(--muted)]">面談担当・</span>
-          <span className={cn(head, "text-[34px] leading-none")}>西島</span>
+      <section className="lp-reveal relative grid grid-cols-[auto_1fr] items-start gap-5 px-5 py-9" aria-labelledby="lp-staff">
+        <h2 id="lp-staff" className="lp-wipe flex flex-col items-start gap-1.5 [writing-mode:vertical-rl]">
+          <span className="text-[12px] font-bold tracking-[0.3em] text-[var(--accent)]">面談担当・</span>
+          <span className={cn(head, "text-[clamp(64px,20vw,84px)] leading-[0.95]")}>西島</span>
         </h2>
-        <p className="mt-3 text-[15px] font-bold leading-relaxed">20代で不動産会社の役員に昇格。</p>
-        <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--muted)]">男性中心の業界で培った経験から、あなたの強みを見つけます。</p>
+        <div className="min-w-0 border-l-2 border-[color:var(--fg)]! pl-4 pt-1">
+          <p className={cn(head, "text-[clamp(20px,6vw,24px)] leading-[1.35]")}>20代で<br />不動産会社の<br /><span className="lp-mark text-[var(--accent-fg)]">役員に昇格。</span></p>
+          <p className="mt-3 text-[13px] leading-relaxed text-[var(--muted)]">男性中心の業界で培った経験から、あなたの強みを見つけます。</p>
+        </div>
       </section>
     );
   }
   return (
-    <section className="lp-reveal border-t border-[color:var(--line)]! px-5 py-7" aria-labelledby="lp-staff">
+    <section className="lp-reveal border-t border-[color:var(--line)]! px-5 py-9" aria-labelledby="lp-staff">
       <p className="text-[11px] font-semibold tracking-[0.2em] text-[var(--accent)]">面談担当　西島</p>
-      <h2 id="lp-staff" className={cn(head, "mt-2 whitespace-pre-line text-[clamp(24px,7.4vw,30px)] leading-[1.25]")}>{"あなたの可能性を、\n一緒に見つけます。"}</h2>
-      <p className="mt-3 text-[13px] leading-relaxed text-[var(--muted)]">男性中心の不動産業界で役員を経験した西島が、強みと適性を直接確認します。</p>
+      <h2 id="lp-staff" className={cn(head, "mt-3 text-[clamp(28px,8.6vw,36px)] leading-[1.25]")}>あなたの<span className="lp-mark px-0.5 text-[var(--accent-fg)]">可能性</span>を、<br />一緒に見つけます。</h2>
+      <p className="mt-4 text-[13px] leading-relaxed text-[var(--muted)]">男性中心の不動産業界で役員を経験した西島が、強みと適性を直接確認します。</p>
     </section>
   );
 }
@@ -279,7 +327,8 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
   const honor = view.lastName ? `${view.lastName}様` : null;
 
   return (
-    <main ref={mainRef} style={THEME[v]} className={cn(lpFontVars, "min-h-dvh w-full overflow-x-hidden bg-[var(--bg)] text-[var(--fg)] [overflow-wrap:anywhere] [word-break:auto-phrase]")} data-lp-variant={v}>
+    <main ref={mainRef} style={THEME[v]} className={cn(lpFontVars, v === 1 ? "lp-grain-dark" : "lp-grain-light", "min-h-dvh w-full overflow-x-hidden bg-[var(--bg)] text-[var(--fg)] [overflow-wrap:anywhere] [word-break:auto-phrase]")} data-lp-variant={v}>
+      <div aria-hidden className="lp-progress fixed inset-x-0 top-0 z-50 h-[3px] bg-[var(--accent)]" />
       <div className={cn("mx-auto w-full max-w-[480px]", showCta && "pb-[calc(96px+env(safe-area-inset-bottom))]")}>
         {view.test || demo ? (
           <p role="note" className="bg-amber-100 px-4 py-1.5 text-center text-[11px] font-medium text-amber-900" data-testid="lp-test-banner">
@@ -329,60 +378,79 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
           </section>
         ) : v === 1 ? (
           <>
-            {/* LP① 特別オファー型：右上がりの折れ線が描かれ、「まだ上がる」が 1 文字ずつ跳ね上がる */}
+            {/* LP① 特別オファー型：方眼紙に右上がりの線、回るバッジ、跳ね続ける「まだ上がる」 */}
             <section className="relative px-5 pb-7 pt-5" aria-labelledby="lp-title">
-              <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-[17%] h-[38%] w-full overflow-visible opacity-25">
+              <div aria-hidden className="lp-gridpaper pointer-events-none absolute inset-0" />
+              <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-[22%] h-[36%] w-full overflow-visible opacity-30">
                 <polyline className="lp-draw" pathLength={1} points="0,96 14,84 26,90 42,62 56,70 72,38 86,44 100,6" fill="none" stroke="var(--accent)" strokeWidth={3} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
               </svg>
-              <span aria-hidden className="lp-pop pointer-events-none absolute right-3 top-[calc(17%-10px)] size-4 rounded-full bg-[var(--accent)] opacity-60" />
-              <p className="lp-line text-[12px] font-bold text-[var(--accent)]">
+              <Badge ring="1" text="無料キャリア面談・オンライン・30分・" center={<span className={cn(head, "text-[22px]")}>無料</span>}
+                className="right-3 top-3 size-[clamp(76px,23vw,96px)] rotate-12 bg-[var(--fg)] text-[var(--bg)] shadow-[4px_4px_0_var(--accent)]" />
+              <p className="lp-line relative text-[12px] font-bold text-[var(--accent)]">
                 <span className="flex! items-center gap-2" style={iv(0)}><span className="h-0.5 w-6 bg-[var(--accent)]" aria-hidden />住宅購入のご相談をいただいた方へ</span>
               </p>
               <h1 id="lp-title" aria-label="あなたの経歴、年収はまだ上がるかもしれません。" className={cn(head, "relative mt-4 text-[clamp(24px,7.4vw,31px)] leading-[1.3] tracking-tight")}>
                 <span className="lp-line"><span style={iv(1)}>あなたの経歴、</span></span>
                 <span className="lp-line"><span style={iv(2)}>年収は</span></span>
                 <span className="relative block w-max py-1 text-[clamp(50px,16vw,68px)] leading-[1.05] tracking-[-0.04em] text-[var(--accent)]">
-                  {[..."まだ上がる"].map((c, i) => <span key={i} className="lp-char" style={iv(i)}>{c}</span>)}
+                  {[..."まだ上がる"].map((c, i) => <span key={i} className="lp-char lp-hop" style={iv(i)}>{c}</span>)}
                   <span aria-hidden className="lp-underline absolute inset-x-0 bottom-0 h-[5px] bg-[var(--fg)]" style={iv(0, "1050ms")} />
                 </span>
                 <span className="lp-line"><span style={iv(4)}>かもしれません。</span></span>
               </h1>
-              <p className="lp-line mt-3 text-[14px] font-medium leading-relaxed"><span style={iv(5)}>今の経験から、次に目指せる仕事と年収を無料でお伝えします。</span></p>
+              <p className="lp-line relative mt-3 text-[14px] font-medium leading-relaxed"><span style={iv(5)}>今の経験から、次に目指せる仕事と年収を無料でお伝えします。</span></p>
               <div className="relative mt-5"><Stats v={v} /></div>
             </section>
-            <Marquee speed="16s" className={cn(head, "bg-[var(--accent)] py-3 text-[26px] leading-none text-[var(--accent-fg)]")}
-              items={["まだ上がる", <ArrowUpRight key="a" className="size-7" strokeWidth={2.5} />]} />
+            <Tapes
+              a={["まだ上がる", <ArrowUpRight key="a" className="size-7" strokeWidth={2.5} />]}
+              b={["年間面談 約1,000名", "✳", "年収増加額 平均 約150万円", "✳"]}
+              aClass={cn(head, "relative z-[1] bg-[var(--accent)] py-3 text-[26px] leading-none text-[var(--accent-fg)]")}
+              bClass="bg-[var(--fg)] py-2.5 text-[15px] font-bold leading-none text-[var(--bg)]" />
             <Staff v={v} />
-            <section className="bg-[var(--fg)] px-5 pb-8 pt-9 text-[var(--bg)]">
-              <h2 className={cn(head, "lp-reveal text-[clamp(26px,8vw,34px)] leading-[1.3]")}>年収を上げたい方だけ、<br />お申し込みください。</h2>
-              <button type="button" onClick={() => setSheet(true)} className={cn(ctaClass, "lp-cta-fx lp-reveal mt-6 focus-visible:ring-[var(--bg)] focus-visible:ring-offset-[var(--fg)]")} style={iv(0, "150ms")}>
+            <section className="relative overflow-hidden bg-[var(--fg)] px-5 pb-9 pt-12 text-[var(--bg)]">
+              <span aria-hidden className={cn(head, "lp-parallax pointer-events-none absolute -right-10 -top-16 select-none text-[300px] leading-none text-transparent [-webkit-text-stroke:1.5px_var(--accent)] opacity-60")}>上</span>
+              <h2 className={cn(head, "lp-reveal relative text-[clamp(28px,8.6vw,36px)] leading-[1.3]")}>年収を上げたい方だけ、<br /><span className="text-[var(--accent)]">お申し込み</span>ください。</h2>
+              <button type="button" onClick={() => setSheet(true)} className={cn(ctaClass, "lp-cta-fx lp-reveal relative mt-7 focus-visible:ring-[var(--bg)] focus-visible:ring-offset-[var(--fg)]")} style={iv(0, "150ms")}>
                 {CTA_LABEL}<ArrowRight className="size-5 shrink-0" aria-hidden />
               </button>
             </section>
           </>
         ) : (
           <>
-            {/* LP② 問いかけ型：揺れる大きな「？」、問いが 1 行ずつせり上がる、言葉が流れる帯 */}
+            {/* LP② 問いかけ型：揺れる「？」、好き⇄慣れのスイッチ、点滅するカーソル、回る数字 */}
             <section className="relative px-5 pb-7 pt-6" aria-labelledby="lp-title">
               <span aria-hidden className={cn(num, "lp-float pointer-events-none absolute -right-4 -top-6 select-none text-[clamp(240px,78vw,330px)] leading-none text-transparent [-webkit-text-stroke:1.5px_var(--accent)] opacity-40")}>?</span>
-              <h1 id="lp-title" className={cn(head, "relative text-[clamp(32px,min(10.4vw,6.4dvh),46px)] leading-[1.18] tracking-tight")}>
+              <Badge ring="2" text="無料・オンライン・30分・あなた専用・" center={<span className={cn(head, "text-[13px]")}>あなた<br />専用</span>}
+                className="right-3 top-[13%] size-[clamp(74px,23vw,94px)] -rotate-12 bg-[var(--accent)] text-[var(--accent-fg)]" />
+              <h1 id="lp-title" aria-label="今の仕事が好きですか？それとも、慣れているだけですか？" className={cn(head, "relative text-[clamp(32px,min(10.4vw,6.4dvh),46px)] leading-[1.18] tracking-tight")}>
                 <span className="lp-line"><span style={iv(0)}>今の仕事が</span></span>
                 <span className="lp-line"><span style={iv(1)}>好きですか？</span></span>
-                <span className="lp-line py-1 text-[clamp(15px,4.6vw,19px)] leading-normal text-[var(--muted)]"><span style={iv(3)}>それとも、</span></span>
+                <span className="lp-line py-1 text-[clamp(15px,4.6vw,19px)] leading-normal text-[var(--muted)]">
+                  <span className="flex! items-center gap-3" style={iv(3)}>それとも、
+                    <span aria-hidden className="relative inline-block h-[32px] w-[104px] rounded-full border-2 border-[color:var(--accent)]! [--travel:48px]">
+                      <span className="lp-knob absolute left-[2px] top-[2px] grid h-[24px] w-[50px] place-items-center rounded-full bg-[var(--accent)] text-[13px] font-black text-[var(--accent-fg)]">
+                        <span className="lp-knob-l col-start-1 row-start-1">好き</span><span className="lp-knob-r col-start-1 row-start-1">慣れ</span>
+                      </span>
+                    </span>
+                  </span>
+                </span>
                 <span className="lp-line"><span className="relative text-[var(--accent)]" style={iv(4)}>慣れているだけ<span aria-hidden className="lp-underline absolute inset-x-0 bottom-[0.02em] h-[4px] bg-[var(--accent)]" style={iv(0, "1100ms")} /></span></span>
-                <span className="lp-line"><span style={iv(5)}>ですか？</span></span>
+                <span className="lp-line"><span style={iv(5)}>ですか？<span aria-hidden className="lp-caret ml-1 inline-block h-[0.85em] w-[0.1em] translate-y-[0.08em] bg-[var(--accent)]" /></span></span>
               </h1>
               <p className="lp-line relative mt-4 text-[14px] font-medium leading-relaxed text-[var(--muted)]"><span style={iv(6)}>家を買う前に、今の収入を変えられる可能性を確認しませんか？</span></p>
               <div className="relative mt-5"><Stats v={v} /></div>
             </section>
-            <section className="bg-[var(--accent)] py-4 text-[var(--accent-fg)]">
-              <p className="sr-only">面白い仕事は、年収アップの先にある。</p>
-              <Marquee speed="20s" className={cn(head, "text-[clamp(24px,7.4vw,30px)] leading-none")} items={["面白い仕事は、年収アップの先にある。", "✳"]} />
-            </section>
+            <p className="sr-only">面白い仕事は、年収アップの先にある。</p>
+            <Tapes
+              a={["面白い仕事は、年収アップの先にある。", "✳"]}
+              b={["今のままでいいのか。", "→", "一度だけ、確認してください。", "→"]}
+              aClass={cn(head, "relative z-[1] bg-[var(--accent)] py-3 text-[clamp(22px,7vw,28px)] leading-none text-[var(--accent-fg)]")}
+              bClass="bg-[var(--fg)] py-2.5 text-[15px] font-bold leading-none text-[var(--bg)]" />
             <Staff v={v} />
-            <section className="border-t border-[color:var(--line)]! px-5 pb-8 pt-9">
-              <h2 className={cn(head, "lp-reveal text-[clamp(26px,8vw,34px)] leading-[1.3]")}>今のままでいいのか。<br /><span className="text-[var(--accent)]">一度だけ、<br />確認してください。</span></h2>
-              <button type="button" onClick={() => setSheet(true)} className={cn(ctaClass, "lp-cta-fx lp-reveal mt-6")} style={iv(0, "150ms")}>
+            <section className="relative overflow-hidden border-t border-[color:var(--line)]! px-5 pb-9 pt-12">
+              <span aria-hidden className={cn(num, "lp-parallax pointer-events-none absolute -left-6 -top-10 select-none text-[260px] leading-none text-[var(--soft)]")}>?</span>
+              <h2 className={cn(head, "lp-reveal relative text-[clamp(28px,8.6vw,36px)] leading-[1.3]")}>今のままでいいのか。<br /><span className="text-[var(--accent)]">一度だけ、<br />確認してください。</span></h2>
+              <button type="button" onClick={() => setSheet(true)} className={cn(ctaClass, "lp-cta-fx lp-reveal relative mt-7")} style={iv(0, "150ms")}>
                 {CTA_LABEL}<ArrowRight className="size-5 shrink-0" aria-hidden />
               </button>
             </section>
