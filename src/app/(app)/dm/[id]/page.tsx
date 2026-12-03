@@ -16,7 +16,10 @@ import { DmSendPanel } from "@/features/dm/dm-send-panel";
 import { DmCallerPanel } from "@/features/dm/dm-caller";
 import { getSmsProvider } from "@/server/integrations/sms";
 import { DmStatusBadge, type CampaignRow } from "@/features/dm/shared";
+<<<<<<< HEAD
 import { DmExtendButton } from "@/features/dm/dm-extend-button";
+=======
+>>>>>>> 0795a5c9724e5c48738a56e8231b47186602927d
 import { describeFilter } from "@/lib/filter-fields";
 import { DM_STATE_LABEL, dmProgress } from "@/lib/dm-progress";
 
@@ -110,7 +113,10 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
                 </ul>
               ) : <p className="mt-1 text-xs text-slate-600">条件なし（送れる人全員）</p>}
             </div>
+<<<<<<< HEAD
             {addable > 0 && c.targetCount < 30000 ? <DmExtendButton id={c.id} addable={Math.min(addable, 30000 - c.targetCount)} /> : null}
+=======
+>>>>>>> 0795a5c9724e5c48738a56e8231b47186602927d
             <DmSendPanel id={c.id} channel={c.channel} status={c.status} queued={c.queued} failedRetryable={c.failedRetryable} sentSoFar={c.sent + c.failed} roomToday={room} senderOk={canSend} />
             {rounds.length ? (
               <details className="rounded-md border border-border p-3 text-sm" open={rounds.length > 1}>

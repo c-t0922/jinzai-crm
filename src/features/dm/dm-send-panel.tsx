@@ -24,9 +24,13 @@ export function DmSendPanel({ id, channel, status, queued, failedRetryable, sent
   const [progress, setProgress] = useState<number | null>(null);
   const [waitLeft, setWaitLeft] = useState<number | null>(null);
   const maxNow = defaultSendCount(queued, roomToday);
+<<<<<<< HEAD
   // 未入力（null）のときは最大（未送信と今日の残りの小さいほう）。送れる人数が変わっても追従する
   const [input, setCount] = useState<number | null>(null);
   const count = input ?? maxNow;
+=======
+  const [count, setCount] = useState(maxNow);
+>>>>>>> 0795a5c9724e5c48738a56e8231b47186602927d
   const stopRef = useRef(false);
   const unit = channel === "sms" ? "件" : "通";
   const n = Math.min(Math.max(Math.floor(count || 0), 0), maxNow);
@@ -113,7 +117,11 @@ export function DmSendPanel({ id, channel, status, queued, failedRetryable, sent
               disabled={pending || maxNow === 0} onChange={(e) => setCount(Number(e.target.value))} />
             <span className="text-sm text-slate-600">人</span>
             {maxNow > 0 && count !== maxNow ? (
+<<<<<<< HEAD
               <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => setCount(null)}>最大（{fmtNum(maxNow)}）</Button>
+=======
+              <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => setCount(maxNow)}>最大（{fmtNum(maxNow)}）</Button>
+>>>>>>> 0795a5c9724e5c48738a56e8231b47186602927d
             ) : null}
           </div>
         </Field>
