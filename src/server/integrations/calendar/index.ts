@@ -18,4 +18,4 @@ export function getCalendarSync(): CalendarSync | null {
 }
 
 export { MEET_URL_RE } from "./types";
-export type { BookingEvent, BookResult, CalendarSync } from "./types";
+export type { BookingEvent, BookResult, BusyRange, BusyResult, CalendarSync } from "./types";

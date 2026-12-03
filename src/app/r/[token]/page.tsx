@@ -1,6 +1,20 @@
 import type { Metadata } from "next";
 import { createSupabaseAnon } from "@/lib/supabase/anon";
+import { DM_MEETING_MINUTES, freeSlots } from "@/lib/dm-booking";
+import { getStaffBusy } from "@/server/domain/dm/staff-busy";
 import { ScoutPage, type Day } from "./reply-form";
+
+/**
+ * 予約枠から、担当者（西島さん）の Google カレンダーで埋まっている時間を除く（P2-DM-15）。
+ * Google への問い合わせを待たずにページを先に出し、枠の部分だけ後から表示する（Suspense）。
+ */
+async function availableSlots(days: Day[]): Promise<Day[]> {
+  const all = days.flatMap((d) => d.slots.map((s) => s.at)).sort();
+  if (all.length === 0) return days;
+  const end = new Date(Date.parse(all[all.length - 1]) + DM_MEETING_MINUTES * 60_000).toISOString();
+  const r = await getStaffBusy(all[0], end);
+  return r.ok ? freeSlots(days, r.busy) : days;
+}
 
 export const metadata: Metadata = { title: "特別なご案内", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -31,5 +45,6 @@ export default async function ReplyPage({ params, searchParams }: { params: Prom
       </main>
     );
   }
-  return <ScoutPage token={token} initialMode={a === "stop" ? "stop" : "reply"} view={view} />;
+  const slots = view.expired ? Promise.resolve(view.slots) : availableSlots(view.slots);
+  return <ScoutPage token={token} initialMode={a === "stop" ? "stop" : "reply"} view={view} slots={slots} />;
 }

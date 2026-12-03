@@ -3,8 +3,10 @@ import { after } from "next/server";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { createSupabaseAnon } from "@/lib/supabase/anon";
+import { DM_MEETING_MINUTES, overlapsBusy } from "@/lib/dm-booking";
 import { CAREER_TIMING_LABEL, replyUrls } from "@/lib/dm-email";
 import { buildMeetEmail, buildMeetSms } from "@/lib/dm-meet";
+import { getStaffBusy } from "@/server/domain/dm/staff-busy";
 import { getCalendarSync } from "@/server/integrations/calendar";
 import { getMailProvider } from "@/server/integrations/mail";
 import { getSmsProvider } from "@/server/integrations/sms";
@@ -23,7 +25,7 @@ async function calendarKey(t: string) {
   return Array.from(new Uint8Array(d).slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const EVENT_MINUTES = 30;
+const EVENT_MINUTES = DM_MEETING_MINUTES;
 
 type MeetTarget = {
   test: boolean; channel: "sms" | "email" | null; phone: string | null; email: string | null; deviceKey: string | null;
@@ -134,10 +136,21 @@ const bookSchema = z.object({
 
 export type BookResult = { ok: true; slot: string } | { ok: false; reason: "full" | "expired" | "invalid" | "error" };
 
-/** カレンダーから電話の日時を予約する。満席・期限切れは DB 側で確認する */
+/**
+ * 担当者（西島さん）の予定と重なる時間か。画面で除いていても、ページを開いたあとに予定が入ることがあるため、
+ * 予約の直前にサーバー側で最新の空き状況（キャッシュを使わない）を確認する。確認できないときは予約を止めない。
+ */
+async function staffBusyAt(slot: string) {
+  const end = new Date(Date.parse(slot) + EVENT_MINUTES * 60_000).toISOString();
+  const r = await getStaffBusy(slot, end, { fresh: true });
+  return r.ok && overlapsBusy(slot, r.busy);
+}
+
+/** カレンダーから面談の日時を予約する。担当者の予定はここで、満席・期限切れは DB 側で確認する */
 export async function bookSlot(input: z.input<typeof bookSchema>): Promise<BookResult> {
   const p = bookSchema.safeParse(input);
   if (!p.success) return { ok: false, reason: "invalid" };
+  if (await staffBusyAt(p.data.slot)) return { ok: false, reason: "full" };
   const { data, error } = await createSupabaseAnon().rpc("dm_book", {
     p_token: p.data.token, p_slot: p.data.slot, p_timing: p.data.timing, p_note: p.data.note || null,
   });
