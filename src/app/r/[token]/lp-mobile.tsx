@@ -152,7 +152,7 @@ function Reels({ value }: { value: string }) {
 /** 交差する 2 本の帯 */
 function Tapes({ a, b, aClass, bClass }: { a: React.ReactNode[]; b: React.ReactNode[]; aClass: string; bClass: string }) {
   return (
-    <div className="lp-tapes" aria-hidden>
+    <div data-anim className="lp-tapes" aria-hidden>
       <div className="lp-tape top-[16px] -rotate-[5deg]"><Marquee speed="18s" className={aClass} items={a} /></div>
       <div className="lp-tape top-[78px] rotate-[4deg]"><Marquee speed="24s" className={cn("[&_.lp-marquee]:[animation-direction:reverse]", bClass)} items={b} /></div>
     </div>
@@ -248,7 +248,7 @@ function SlotPicker({ slots, slot, setSlot }: { slots: Promise<Day[]>; slot: str
   );
 }
 
-const ctaClass = "flex h-[60px] w-full items-center justify-between gap-2 rounded-md bg-[var(--accent)] px-5 text-[clamp(15px,4.4vw,17px)] font-bold tracking-wide text-[var(--accent-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fg)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:opacity-50";
+const ctaClass = "flex h-[60px] w-full items-center justify-between gap-2 whitespace-nowrap rounded-md bg-[var(--accent)] px-[clamp(14px,4.6vw,20px)] text-[clamp(14.5px,4.4vw,17px)] font-bold text-[var(--accent-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fg)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:opacity-50";
 
 export function MobileLp({ variant, token, view, slots, initialMode = "reply", demo = false }: {
   variant: LpVariant; token: string; view: LpView; slots: Promise<Day[]>; initialMode?: "reply" | "stop"; demo?: boolean;
@@ -278,7 +278,12 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
       for (const e of es) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); }
     }, { rootMargin: "0px 0px -6% 0px" });
     root.querySelectorAll(".lp-reveal:not(.is-in)").forEach((el) => io.observe(el));
-    return () => io.disconnect();
+    // 画面の外にある動き（帯・バッジ・跳ねる文字など）は止めて、スマホの負荷を減らす
+    const pause = new IntersectionObserver((es) => {
+      for (const e of es) e.target.classList.toggle("lp-off", !e.isIntersecting);
+    });
+    root.querySelectorAll("[data-anim]").forEach((el) => pause.observe(el));
+    return () => { io.disconnect(); pause.disconnect(); };
   }, [v, done, mode]);
 
   useEffect(() => {
@@ -379,13 +384,13 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
         ) : v === 1 ? (
           <>
             {/* LP① 特別オファー型：方眼紙に右上がりの線、回るバッジ、跳ね続ける「まだ上がる」 */}
-            <section className="relative px-5 pb-7 pt-5" aria-labelledby="lp-title">
+            <section data-anim className="relative px-5 pb-7 pt-5" aria-labelledby="lp-title">
               <div aria-hidden className="lp-gridpaper pointer-events-none absolute inset-0" />
               <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-[22%] h-[36%] w-full overflow-visible opacity-30">
                 <polyline className="lp-draw" pathLength={1} points="0,96 14,84 26,90 42,62 56,70 72,38 86,44 100,6" fill="none" stroke="var(--accent)" strokeWidth={3} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
               </svg>
               <Badge ring="1" text="無料キャリア面談・オンライン・30分・" center={<span className={cn(head, "text-[22px]")}>無料</span>}
-                className="right-3 top-3 size-[clamp(76px,23vw,96px)] rotate-12 bg-[var(--fg)] text-[var(--bg)] shadow-[4px_4px_0_var(--accent)]" />
+                className="right-4 top-[44px] size-[clamp(68px,22vw,96px)] rotate-12 bg-[var(--fg)] text-[var(--bg)] shadow-[4px_4px_0_var(--accent)]" />
               <p className="lp-line relative text-[12px] font-bold text-[var(--accent)]">
                 <span className="flex! items-center gap-2" style={iv(0)}><span className="h-0.5 w-6 bg-[var(--accent)]" aria-hidden />住宅購入のご相談をいただいた方へ</span>
               </p>
@@ -407,9 +412,9 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
               aClass={cn(head, "relative z-[1] bg-[var(--accent)] py-3 text-[26px] leading-none text-[var(--accent-fg)]")}
               bClass="bg-[var(--fg)] py-2.5 text-[15px] font-bold leading-none text-[var(--bg)]" />
             <Staff v={v} />
-            <section className="relative overflow-hidden bg-[var(--fg)] px-5 pb-9 pt-12 text-[var(--bg)]">
-              <span aria-hidden className={cn(head, "lp-parallax pointer-events-none absolute -right-10 -top-16 select-none text-[300px] leading-none text-transparent [-webkit-text-stroke:1.5px_var(--accent)] opacity-60")}>上</span>
-              <h2 className={cn(head, "lp-reveal relative text-[clamp(28px,8.6vw,36px)] leading-[1.3]")}>年収を上げたい方だけ、<br /><span className="text-[var(--accent)]">お申し込み</span>ください。</h2>
+            <section data-anim className="relative overflow-hidden bg-[var(--fg)] px-5 pb-9 pt-12 text-[var(--bg)]">
+              <span aria-hidden className={cn(head, "lp-parallax pointer-events-none absolute -right-6 top-2 select-none text-[clamp(170px,52vw,220px)] leading-none text-transparent [-webkit-text-stroke:1.5px_var(--accent)] opacity-50")}>上</span>
+              <h2 className={cn(head, "lp-reveal relative whitespace-nowrap text-[clamp(23px,7.3vw,33px)] leading-[1.35]")}>年収を上げたい方だけ、<br /><span className="text-[var(--accent)]">お申し込み</span>ください。</h2>
               <button type="button" onClick={() => setSheet(true)} className={cn(ctaClass, "lp-cta-fx lp-reveal relative mt-7 focus-visible:ring-[var(--bg)] focus-visible:ring-offset-[var(--fg)]")} style={iv(0, "150ms")}>
                 {CTA_LABEL}<ArrowRight className="size-5 shrink-0" aria-hidden />
               </button>
@@ -418,7 +423,7 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
         ) : (
           <>
             {/* LP② 問いかけ型：揺れる「？」、好き⇄慣れのスイッチ、点滅するカーソル、回る数字 */}
-            <section className="relative px-5 pb-7 pt-6" aria-labelledby="lp-title">
+            <section data-anim className="relative px-5 pb-7 pt-6" aria-labelledby="lp-title">
               <span aria-hidden className={cn(num, "lp-float pointer-events-none absolute -right-4 -top-6 select-none text-[clamp(240px,78vw,330px)] leading-none text-transparent [-webkit-text-stroke:1.5px_var(--accent)] opacity-40")}>?</span>
               <Badge ring="2" text="無料・オンライン・30分・あなた専用・" center={<span className={cn(head, "text-[13px]")}>あなた<br />専用</span>}
                 className="right-3 top-[13%] size-[clamp(74px,23vw,94px)] -rotate-12 bg-[var(--accent)] text-[var(--accent-fg)]" />
@@ -447,9 +452,9 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
               aClass={cn(head, "relative z-[1] bg-[var(--accent)] py-3 text-[clamp(22px,7vw,28px)] leading-none text-[var(--accent-fg)]")}
               bClass="bg-[var(--fg)] py-2.5 text-[15px] font-bold leading-none text-[var(--bg)]" />
             <Staff v={v} />
-            <section className="relative overflow-hidden border-t border-[color:var(--line)]! px-5 pb-9 pt-12">
-              <span aria-hidden className={cn(num, "lp-parallax pointer-events-none absolute -left-6 -top-10 select-none text-[260px] leading-none text-[var(--soft)]")}>?</span>
-              <h2 className={cn(head, "lp-reveal relative text-[clamp(28px,8.6vw,36px)] leading-[1.3]")}>今のままでいいのか。<br /><span className="text-[var(--accent)]">一度だけ、<br />確認してください。</span></h2>
+            <section data-anim className="relative overflow-hidden border-t border-[color:var(--line)]! px-5 pb-9 pt-12">
+              <span aria-hidden className={cn(num, "lp-parallax pointer-events-none absolute -right-4 -top-6 select-none text-[clamp(200px,62vw,260px)] leading-none text-transparent [-webkit-text-stroke:1.5px_var(--accent)] opacity-30")}>?</span>
+              <h2 className={cn(head, "lp-reveal relative whitespace-nowrap text-[clamp(25px,8vw,36px)] leading-[1.3]")}>今のままでいいのか。<br /><span className="text-[var(--accent)]">一度だけ、<br />確認してください。</span></h2>
               <button type="button" onClick={() => setSheet(true)} className={cn(ctaClass, "lp-cta-fx lp-reveal relative mt-7")} style={iv(0, "150ms")}>
                 {CTA_LABEL}<ArrowRight className="size-5 shrink-0" aria-hidden />
               </button>

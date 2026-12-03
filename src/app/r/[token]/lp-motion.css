@@ -126,3 +126,8 @@
   .lp-motion .lp-mark::before { transform: scaleX(1); transition: none; }
   .lp-motion .lp-reel > span { transform: translateY(calc(var(--n) * -1.04em)); transition: none; }
 }
+
+/* 画面の外の動きは止める（JS が付ける .lp-off） */
+.lp-off, .lp-off * { animation-play-state: paused !important; }
+/* 常に動くものは別の層で描く（スクロール中も再描画しない） */
+.lp-marquee, .lp-spin, .lp-float { will-change: transform; }
