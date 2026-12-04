@@ -6,15 +6,17 @@ import { PageBody, PageHeader } from "@/components/layout/page";
 import { senderReady } from "@/lib/dm-email";
 import { DmBuilder } from "@/features/dm/dm-builder";
 import { getSmsProvider } from "@/server/integrations/sms";
+import { loadSmsTemplates } from "@/features/sms/templates-load";
 
 export const metadata: Metadata = { title: "DM配信を作成" };
 
 export default async function NewDmPage() {
   await requireUser("dm.manage");
   const supabase = await createSupabaseServer();
-  const [{ data: rule }, { data: callers }] = await Promise.all([
+  const [{ data: rule }, { data: callers }, smsTemplates] = await Promise.all([
     supabase.from("call_rules").select("value").eq("key", "dm_settings").maybeSingle(),
     supabase.rpc("dm_callers"),
+    loadSmsTemplates(),
   ]);
   const s = (rule?.value ?? {}) as Record<string, string | number | undefined>;
   const str = (k: string) => String(s[k] ?? "");
@@ -29,7 +31,7 @@ export default async function NewDmPage() {
       <PageBody>
         <DmBuilder senderOk={ok} smsSenderOk={smsOk} dailyLimit={Number(s.daily_limit ?? 300)}
           smsDailyLimit={Math.max(devices, 1) * Number(s.sms_daily_limit_per_device ?? 100)} senderName={str("sender_name")} origin={origin}
-          callers={(callers ?? []) as { id: string; name: string }[]} />
+          callers={(callers ?? []) as { id: string; name: string }[]} smsTemplates={smsTemplates} />
       </PageBody>
     </>
   );
