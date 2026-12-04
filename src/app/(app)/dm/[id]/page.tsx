@@ -13,6 +13,7 @@ import { StatTile } from "@/features/kpi/stat-tile";
 import { fmtDateTime, fmtNum, fmtPct, ratio } from "@/lib/format";
 import { CAREER_TIMING_LABEL, DM_RESPONSE_LABEL, PREFERRED_TIME_LABEL, senderReady } from "@/lib/dm-email";
 import { DmSendPanel } from "@/features/dm/dm-send-panel";
+import { loadSmsTemplates } from "@/features/sms/templates-load";
 import { DmCallerPanel } from "@/features/dm/dm-caller";
 import { DmLpVariant } from "@/features/dm/dm-lp-variant";
 import { getSmsProvider } from "@/server/integrations/sms";
@@ -34,7 +35,7 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const supabase = await createSupabaseServer();
-  const [{ data: rows }, { data: resp }, { data: rule }, { data: today }, { data: smsTodayRaw }, { data: camp }, { data: callers }, { data: roundsRaw }] = await Promise.all([
+  const [{ data: rows }, { data: resp }, { data: rule }, { data: today }, { data: smsTodayRaw }, { data: camp }, { data: callers }, { data: roundsRaw }, templates, { data: patternRaw }] = await Promise.all([
     supabase.rpc("dm_campaign_stats", { p_campaign: id }),
     supabase.rpc("dm_responders", { p_campaign: id, p_limit: 500 }),
     supabase.from("call_rules").select("value").eq("key", "dm_settings").maybeSingle(),
@@ -43,7 +44,13 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
     supabase.from("dm_campaigns").select("caller_id, lp_variant").eq("id", id).maybeSingle(),
     supabase.rpc("dm_callers"),
     supabase.rpc("dm_campaign_rounds", { p_campaign: id }),
+    loadSmsTemplates(),
+    supabase.rpc("dm_campaign_pattern_stats", { p_campaign: id }),
   ]);
+  // パターン別の反応（P2-DM-20）。パターンで送った人がいるときだけ表に出す
+  type PatternRow = { label: string | null; sent: number; opened: number; booked: number; replied: number; optOut: number };
+  const patternRows = ((patternRaw ?? []) as PatternRow[]);
+  const showPatterns = patternRows.some((p) => p.label);
   const c = ((rows ?? []) as CampaignRow[])[0];
   if (!c) notFound();
   // 条件に合う、まだ対象に入っていない人（分割配信の前に件数の上限つきで作った配信を続けて送るため）。数えられなければ出さない
@@ -112,7 +119,7 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
               ) : <p className="mt-1 text-xs text-slate-600">条件なし（送れる人全員）</p>}
             </div>
             {addable > 0 && c.targetCount < 30000 ? <DmExtendButton id={c.id} addable={Math.min(addable, 30000 - c.targetCount)} /> : null}
-            <DmSendPanel id={c.id} channel={c.channel} status={c.status} queued={c.queued} failedRetryable={c.failedRetryable} sentSoFar={c.sent + c.failed} roomToday={room} senderOk={canSend} />
+            <DmSendPanel id={c.id} channel={c.channel} status={c.status} queued={c.queued} failedRetryable={c.failedRetryable} sentSoFar={c.sent + c.failed} roomToday={room} senderOk={canSend} templates={templates} />
             {rounds.length ? (
               <details className="rounded-md border border-border p-3 text-sm" open={rounds.length > 1}>
                 <summary className="cursor-pointer text-xs font-medium text-slate-600">日ごとの送信（{fmtNum(rounds.length)}日）</summary>
@@ -136,6 +143,34 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
           <StatTile label="配信停止" value={c.sent ? fmtNum(c.optOut) : "未計測"} />
         </div>
 
+        {showPatterns ? (
+          <Card>
+            <CardHeader><CardTitle>パターン別の反応</CardTitle><span className="text-xs text-slate-500">送った人数が少ないうちは差が偶然のこともあります（目安：各 300 人以上）</span></CardHeader>
+            <CardContent className="overflow-x-auto p-0">
+              <table className="w-full min-w-[560px] text-sm" data-testid="dm-pattern-stats">
+                <thead className="bg-slate-50 text-xs text-slate-500">
+                  <tr><th className="px-4 py-2 text-left font-medium">パターン</th><th className="px-3 py-2 text-right font-medium">送信</th><th className="px-3 py-2 text-right font-medium">開いた</th><th className="px-3 py-2 text-right font-medium">予約・電話希望</th><th className="px-3 py-2 text-right font-medium">返信</th><th className="px-4 py-2 text-right font-medium">停止</th></tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {patternRows.map((p) => {
+                    const pct = (n: number) => (p.sent ? fmtPct(ratio(n, p.sent)) : "—（未計測）");
+                    return (
+                      <tr key={p.label ?? "_body"}>
+                        <td className="px-4 py-2">{p.label ?? "配信の本文"}</td>
+                        <td className="tabular px-3 py-2 text-right">{fmtNum(p.sent)}</td>
+                        <td className="tabular px-3 py-2 text-right">{fmtNum(p.opened)}<span className="ml-1 text-xs text-slate-500">{pct(p.opened)}</span></td>
+                        <td className="tabular px-3 py-2 text-right font-medium">{fmtNum(p.booked)}<span className="ml-1 text-xs font-normal text-slate-500">{pct(p.booked)}</span></td>
+                        <td className="tabular px-3 py-2 text-right">{fmtNum(p.replied)}</td>
+                        <td className="tabular px-4 py-2 text-right">{fmtNum(p.optOut)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        ) : null}
+
         <Card>
           <CardHeader><CardTitle>ページを開いた人を架電する担当</CardTitle></CardHeader>
           <CardContent className="space-y-2">
@@ -148,6 +183,7 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
           <CardHeader><CardTitle>専用ページのデザイン</CardTitle></CardHeader>
           <CardContent>
             <DmLpVariant id={c.id} variant={(camp?.lp_variant as number | null) === 2 ? 2 : 1} />
+            {isSms && templates.some((t) => t.lpVariant) ? <p className="mt-2 text-xs text-slate-500">送信欄で A・B などのパターンを選んで送った人は、その定型文で決めた専用ページを見ます。</p> : null}
           </CardContent>
         </Card>
 

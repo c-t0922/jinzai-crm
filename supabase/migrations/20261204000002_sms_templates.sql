@@ -10,7 +10,7 @@ create table sms_templates (
   label text not null check (char_length(btrim(label)) between 1 and 40),
   body text not null check (char_length(btrim(body)) between 1 and 300),
   sort_order integer not null default 0,
-  created_by uuid references users(id),
+  created_by uuid references users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

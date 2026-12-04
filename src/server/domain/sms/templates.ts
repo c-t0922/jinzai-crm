@@ -21,6 +21,7 @@ const saveSchema = z.object({
   label: z.string().trim().min(1).max(SMS_TEMPLATE_LABEL_MAX),
   body: z.string().trim().min(1).max(SMS_TEMPLATE_BODY_MAX),
   sortOrder: z.number().int().min(0).max(100000),
+  lpVariant: z.union([z.literal(1), z.literal(2)]).nullish(),
 });
 
 function refresh() {
@@ -35,7 +36,7 @@ export async function saveSmsTemplate(input: z.input<typeof saveSchema>): Promis
     const me = await authorize("dm.manage");
     const p = saveSchema.parse(input);
     const supabase = await createSupabaseServer();
-    const row = { label: p.label, body: p.body, sort_order: p.sortOrder };
+    const row = { label: p.label, body: p.body, sort_order: p.sortOrder, lp_variant: p.lpVariant ?? null };
     const q = p.id
       ? supabase.from("sms_templates").update(row).eq("id", p.id).select("id").single()
       : supabase.from("sms_templates").insert({ ...row, created_by: me.id }).select("id").single();

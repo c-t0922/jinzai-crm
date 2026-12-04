@@ -280,10 +280,12 @@ export type SmsBatchResult = BatchResult & { intervalSeconds: number };
  * SMS：1 回の呼び出しで端末ごとに 1 通ずつ送る。画面側が「送信間隔」秒あけて繰り返し呼ぶ（キャリアの迷惑判定を避けるため）。
  * 端末ごとの 1 日上限・除外条件は DB 側で確認する。番号・本文はログに出さない。
  */
-export async function sendSmsBatch(campaignId: string, max?: number | null): Promise<R<SmsBatchResult>> {
+export async function sendSmsBatch(campaignId: string, max?: number | null, templateIds?: string[] | null): Promise<R<SmsBatchResult>> {
   try {
     await authorize("dm.manage");
     const id = z.uuid().parse(campaignId);
+    // 文面のパターン（定型文。P2-DM-20）。選んだときは DB 側で人数の少ないパターンから順に割り当てる
+    const patterns = z.array(z.uuid()).max(10).nullish().parse(templateIds);
     const left = maxSchema.parse(max) ?? null;
     const provider = getSmsProvider();
     if (!provider) throw new AppError("SMS_NOT_SET", "SMS 送信用の端末（SMS_GATEWAY_ACCOUNTS）が設定されていません");
@@ -298,14 +300,14 @@ export async function sendSmsBatch(campaignId: string, max?: number | null): Pro
     if (!camp || camp.channel !== "sms") throw new AppError("NOT_FOUND", "配信が見つかりません");
 
     const devices = provider.devices().map((d) => d.key);
-    const { data: claimed, error } = await supabase.rpc("dm_claim_sms_batch", { p_campaign: id, p_devices: devices, p_per_call: 1, p_max: left });
+    const { data: claimed, error } = await supabase.rpc("dm_claim_sms_batch", { p_campaign: id, p_devices: devices, p_per_call: 1, p_max: left, p_templates: patterns?.length ? patterns : null });
     if (error) throw new Error(error.message);
-    const { items, reason } = claimed as { items: { id: string; token: string; phone: string | null; lastName: string; deviceKey: string }[]; reason: BatchResult["reason"] };
+    const { items, reason } = claimed as { items: { id: string; token: string; phone: string | null; lastName: string; deviceKey: string; body?: string }[]; reason: BatchResult["reason"] };
     const origin = await siteOrigin();
     const results = await Promise.all(
       items.map(async (it) => {
         if (!it.phone) return { id: it.id, ok: false, provider: provider.name, messageId: null, errorCode: "no_phone" };
-        const text = buildDmSms({ body: camp.body, lastName: it.lastName, senderName: s.sender_name!, origin, token: it.token });
+        const text = buildDmSms({ body: it.body ?? camp.body, lastName: it.lastName, senderName: s.sender_name!, origin, token: it.token });
         const r = await provider.send(it.deviceKey, it.phone, text);
         return { id: it.id, ok: r.ok, provider: provider.name, messageId: r.ok ? r.messageId : null, errorCode: r.ok ? null : r.errorCode };
       }),

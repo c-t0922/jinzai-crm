@@ -4,14 +4,14 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Textarea } from "@/components/ui/input";
+import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { PLACEHOLDER_LAST_NAME } from "@/lib/dm-email";
 import { buildDmSms, smsSegments } from "@/lib/dm-sms";
-import { SMS_TEMPLATE_BODY_MAX, SMS_TEMPLATE_LABEL_MAX, type SmsTemplate } from "@/lib/sms-templates";
+import { LP_VARIANT_LABEL, SMS_TEMPLATE_BODY_MAX, SMS_TEMPLATE_LABEL_MAX, type SmsTemplate } from "@/lib/sms-templates";
 import { deleteSmsTemplate, saveSmsTemplate } from "@/server/domain/sms/templates";
 import { cn } from "@/lib/utils";
 
-type Draft = { id: string | null; label: string; body: string; sortOrder: number };
+type Draft = { id: string | null; label: string; body: string; sortOrder: number; lpVariant: 1 | 2 | null };
 
 /** DM で送ったときの通数（リンク・停止の案内・送信者名を付けた全体。姓は 3 文字で数える） */
 function dmSegments(body: string, senderName: string, origin: string) {
@@ -29,7 +29,7 @@ export function SmsTemplateManager({ templates, senderName, origin }: { template
   const save = () => {
     if (!draft) return;
     start(async () => {
-      const r = await saveSmsTemplate({ id: draft.id, label: draft.label, body: draft.body, sortOrder: draft.sortOrder });
+      const r = await saveSmsTemplate({ id: draft.id, label: draft.label, body: draft.body, sortOrder: draft.sortOrder, lpVariant: draft.lpVariant });
       if (!r.ok) return void toast.error(r.error);
       toast.success("定型文を保存しました");
       setDraft(null);
@@ -60,6 +60,13 @@ export function SmsTemplateManager({ templates, senderName, origin }: { template
           <Textarea id="tpl-body" rows={3} required maxLength={SMS_TEMPLATE_BODY_MAX} value={draft.body}
             onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
         </Field>
+        <Field label="このパターンで送った人に見せる専用ページ" htmlFor="tpl-lp" hint="配信の中でパターンを分けて送るとき（A・B）に使います">
+          <Select id="tpl-lp" value={draft.lpVariant ?? ""} onChange={(e) => setDraft({ ...draft, lpVariant: e.target.value === "1" ? 1 : e.target.value === "2" ? 2 : null })}>
+            <option value="">配信で選んだページのまま</option>
+            <option value="1">LP①（年収はまだ上がる）</option>
+            <option value="2">LP②（好きですか？慣れているだけですか？）</option>
+          </Select>
+        </Field>
         <p className={cn("text-xs tabular", est.segs > 2 ? "text-amber-700" : "text-slate-500")}>
           本文 {len}文字・DM で送ると全体で約{est.chars}文字＝{est.segs}通分{est.segs > 2 ? "（短くすると携帯会社に数えられる通数が減ります）" : ""}
         </p>
@@ -82,11 +89,11 @@ export function SmsTemplateManager({ templates, senderName, origin }: { template
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{t.label}</p>
                   <p className="mt-0.5 whitespace-pre-wrap break-all text-sm text-slate-600">{t.body}</p>
-                  <p className="mt-0.5 text-xs text-slate-500 tabular">本文 {[...t.body].length}文字・DM で約{est.segs}通分</p>
+                  <p className="mt-0.5 text-xs text-slate-500 tabular">本文 {[...t.body].length}文字・DM で約{est.segs}通分{t.lpVariant ? `・専用ページ ${LP_VARIANT_LABEL[t.lpVariant]}` : ""}</p>
                 </div>
                 <div className="flex shrink-0 gap-1.5">
                   <Button type="button" size="sm" variant="outline" disabled={pending} aria-label={`「${t.label}」を編集`}
-                    onClick={() => setDraft({ id: t.id, label: t.label, body: t.body, sortOrder: t.sortOrder })}><Pencil aria-hidden />編集</Button>
+                    onClick={() => setDraft({ id: t.id, label: t.label, body: t.body, sortOrder: t.sortOrder, lpVariant: t.lpVariant })}><Pencil aria-hidden />編集</Button>
                   <Button type="button" size="sm" variant="outline" disabled={pending} aria-label={`「${t.label}」を削除`}
                     className="text-rose-700" onClick={() => remove(t)}><Trash2 aria-hidden />削除</Button>
                 </div>
@@ -96,7 +103,7 @@ export function SmsTemplateManager({ templates, senderName, origin }: { template
         </ul>
       ) : <p className="text-sm text-slate-500">定型文はまだありません。</p>}
       {form ?? (
-        <Button type="button" variant="outline" onClick={() => setDraft({ id: null, label: "", body: `${PLACEHOLDER_LAST_NAME}様、`, sortOrder: nextOrder })} data-testid="sms-template-add">
+        <Button type="button" variant="outline" onClick={() => setDraft({ id: null, label: "", body: `${PLACEHOLDER_LAST_NAME}様、`, sortOrder: nextOrder, lpVariant: null })} data-testid="sms-template-add">
           <Plus aria-hidden />定型文を追加
         </Button>
       )}
