@@ -11,7 +11,7 @@ import { getCalendarSync } from "@/server/integrations/calendar";
 import { getMailProvider } from "@/server/integrations/mail";
 import { getSmsProvider } from "@/server/integrations/sms";
 
-const token = z.string().regex(/^[A-Za-z0-9_-]{20,40}$/);
+const token = z.string().regex(/^[A-Za-z0-9_-]{10,40}$/);
 
 /** テスト送信のリンクか（テストでは予約・反応を記録せず、完了表示だけ返す）。本番の宛先なら呼ばない（往復を減らす） */
 async function isTest(t: string) {

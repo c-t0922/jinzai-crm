@@ -27,7 +27,7 @@ export const dynamic = "force-dynamic";
 export default async function ReplyPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ a?: string; v?: string }> }) {
   const { token } = await params;
   const { a, v } = await searchParams;
-  const valid = /^[A-Za-z0-9_-]{20,40}$/.test(token);
+  const valid = /^[A-Za-z0-9_-]{10,40}$/.test(token);
   const { data } = valid ? await createSupabaseAnon().rpc("dm_reply_view", { p_token: token }) : { data: null };
   const view = data as (LpView & { slots: Day[] }) | null;
   if (!view) {

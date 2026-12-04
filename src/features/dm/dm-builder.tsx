@@ -54,7 +54,7 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
   const tooMany = targets > DM_MAX_TARGETS;
   const perDay = channel === "sms" ? smsDailyLimit : dailyLimit;
   const isSms = channel === "sms";
-  const smsSample = buildDmSms({ body: smsBody, lastName: "山田", senderName: senderName || "（送信者名）", origin, token: "x".repeat(24) });
+  const smsSample = buildDmSms({ body: smsBody, lastName: "山田", senderName: senderName || "（送信者名）", origin, token: "x".repeat(10) });
   const smsLen = [...smsBody].length;
   const canSend = isSms ? smsSenderOk : senderOk;
   const nameOk = hasNamePlaceholder(isSms ? smsBody : body);

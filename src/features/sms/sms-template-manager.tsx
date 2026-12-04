@@ -15,7 +15,7 @@ type Draft = { id: string | null; label: string; body: string; sortOrder: number
 
 /** DM で送ったときの通数（リンク・停止の案内・送信者名を付けた全体。姓は 3 文字で数える） */
 function dmSegments(body: string, senderName: string, origin: string) {
-  const full = buildDmSms({ body, lastName: "長谷川", senderName: senderName || "送信者名", origin, token: "x".repeat(24) });
+  const full = buildDmSms({ body, lastName: "長谷川", senderName: senderName || "送信者名", origin, token: "x".repeat(10) });
   return { chars: [...full].length, segs: smsSegments(full) };
 }
 
