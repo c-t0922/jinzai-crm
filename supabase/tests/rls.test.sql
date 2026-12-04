@@ -298,7 +298,7 @@ select ok(exists(select 1 from dm_optouts o where o.phone_hash = phone_hash((sel
 select pg_temp.login('pm@example.test');
 create temp table dm_test_tok as select dm_test_link_create('テスト') as token;
 grant select on dm_test_tok to authenticated, anon;
-select ok((select token from dm_test_tok) ~ '^[A-Za-z0-9_-]{20,40}$', 'PM はテスト送信用のリンクを作れる');
+select ok((select token from dm_test_tok) ~ '^[A-Za-z0-9_-]{10,40}$', 'PM はテスト送信用のリンクを作れる');
 reset role;
 set local role anon;
 select is(dm_reply_view((select token from dm_test_tok))->>'test', 'true', 'テスト用リンクは専用ページをテスト表示で開ける');

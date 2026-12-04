@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, BellOff, PhoneCall, RefreshCw } from "lucide-react";
+import { Bell, BellOff, MessageCircle, PhoneCall, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -182,6 +182,10 @@ export function DmLive({ rows: initialRows, hours, at: initialAt }: { rows: Live
                       <TD className="text-xs">{r.assignee ?? <span className="text-amber-700">未割当</span>}</TD>
                       <TD className="text-right">
                         {r.calledAt ? <span className="mr-2 text-xs text-slate-500">架電済み {ago(r.calledAt, now)}</span> : null}
+                        <Link href={`/messages/${r.contactId}`} data-testid="dm-live-sms"
+                          className="mr-1.5 inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                          <MessageCircle className="size-3.5" aria-hidden /> SMS
+                        </Link>
                         <Link href={`/call-center?contact=${r.contactId}`} data-testid="dm-live-call"
                           className={cn("inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             r.calledAt ? "border border-border bg-white text-slate-700 hover:bg-slate-50" : "bg-primary text-white hover:bg-primary/90")}>
