@@ -19,6 +19,9 @@ import { getSmsProvider } from "@/server/integrations/sms";
 import { getStaffBusy } from "@/server/domain/dm/staff-busy";
 import type { DmSettings } from "@/server/domain/dm/actions";
 import { DmStatusBadge, type CampaignRow } from "@/features/dm/shared";
+import { SmsTemplateManager } from "@/features/sms/sms-template-manager";
+import { loadSmsTemplates } from "@/features/sms/templates-load";
+import { headers } from "next/headers";
 
 export const metadata: Metadata = { title: "DM配信" };
 export const dynamic = "force-dynamic";
@@ -36,6 +39,8 @@ export default async function DmPage() {
     supabase.from("call_rules").select("value").eq("key", "dm_sms_webhook").maybeSingle(),
     supabase.from("call_rules").select("value").eq("key", "dm_booking").maybeSingle(),
   ]);
+  const [templates, h] = await Promise.all([loadSmsTemplates(), headers()]);
+  const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
   const booking: DmBooking = { ...DM_BOOKING_DEFAULT, ...((bookingRule?.value ?? {}) as Partial<DmBooking>) };
   const s = (rule?.value ?? {}) as Partial<DmSettings>;
   const settings: DmSettings = {
@@ -126,6 +131,16 @@ export default async function DmPage() {
               </>
             )}
             <p className="text-xs text-slate-500">送信は 9〜20 時（日本時間）だけ。送信中は画面を開いたままにしてください（{fmtNum(settings.sms_interval_seconds)}秒おきに1台1通ずつ送ります）。</p>
+          </CardContent>
+        </Card>
+
+        <Card id="sms-templates">
+          <CardHeader>
+            <CardTitle>SMS の定型文</CardTitle>
+            <span className="text-xs text-slate-500">DM 配信の作成と「SMSのやり取り」の返信欄で、押すだけで本文に入ります</span>
+          </CardHeader>
+          <CardContent>
+            <SmsTemplateManager templates={templates} senderName={settings.sender_name} origin={origin} />
           </CardContent>
         </Card>
 

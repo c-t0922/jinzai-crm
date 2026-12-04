@@ -10,6 +10,9 @@ import { fmtDateTime } from "@/lib/format";
 import { buildChatSms, SMS_BLOCK_LABEL, SMS_CHAT_MAX, smsSegments } from "@/lib/sms-chat";
 import { sendChatSms } from "@/server/domain/sms/actions";
 import { cn } from "@/lib/utils";
+import { personalize } from "@/lib/dm-email";
+import type { SmsTemplate } from "@/lib/sms-templates";
+import { SmsTemplatePicker } from "./sms-template-picker";
 
 export type SmsThreadRow = {
   key: string; contactId: string | null; name: string; pref: string | null; lastAt: string; unread: number;
@@ -42,8 +45,9 @@ function usePoll(fn: () => void, sec: number) {
   }, [sec]);
 }
 
-export function SmsInbox({ threads: initial, selectedKey, thread, senderName, listError }: {
+export function SmsInbox({ threads: initial, selectedKey, thread, senderName, listError, templates = [], lastName = null, canManageTemplates = false }: {
   threads: SmsThreadRow[]; selectedKey: string | null; thread: SmsThreadData | null; senderName: string; listError?: boolean;
+  templates?: SmsTemplate[]; lastName?: string | null; canManageTemplates?: boolean;
 }) {
   const [threads, setThreads] = useState(initial);
   const [onlyUnread, setOnlyUnread] = useState(false);
@@ -119,7 +123,8 @@ export function SmsInbox({ threads: initial, selectedKey, thread, senderName, li
       {/* 会話 */}
       <section className={cn("min-h-0 min-w-0 flex-1 flex-col bg-slate-50", selectedKey ? "flex" : "hidden md:flex")}>
         {thread && selectedKey ? (
-          <SmsThread key={selectedKey} threadKey={selectedKey} initial={thread} senderName={senderName} onChanged={reload} />
+          <SmsThread key={selectedKey} threadKey={selectedKey} initial={thread} senderName={senderName} onChanged={reload}
+            templates={templates} lastName={lastName} canManageTemplates={canManageTemplates} />
         ) : selectedKey ? (
           <div className="p-6"><ErrorState title="会話が見つかりません" description="一覧から選び直してください" action={<Link href="/messages" className="text-sm text-accent-blue underline">一覧に戻る</Link>} /></div>
         ) : (
@@ -174,7 +179,10 @@ function Bubble({ m }: { m: Extract<SmsMsg, { kind: "sms" }> }) {
 
 const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
-function SmsThread({ threadKey, initial, senderName, onChanged }: { threadKey: string; initial: SmsThreadData; senderName: string; onChanged: () => void }) {
+function SmsThread({ threadKey, initial, senderName, onChanged, templates, lastName, canManageTemplates }: {
+  threadKey: string; initial: SmsThreadData; senderName: string; onChanged: () => void;
+  templates: SmsTemplate[]; lastName: string | null; canManageTemplates: boolean;
+}) {
   const [data, setData] = useState(initial);
   const [text, setText] = useState("");
   const [withSender, setWithSender] = useState(true);
@@ -261,6 +269,9 @@ function SmsThread({ threadKey, initial, senderName, onChanged }: { threadKey: s
           </p>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); send(); }}>
+            {/* 定型文（P2-DM-19）：押すと {姓} を相手の姓にして入れる。入れたあとに直してから送れる */}
+            <SmsTemplatePicker templates={templates} className="mb-2" manageHref={canManageTemplates ? "/dm#sms-templates" : undefined}
+              onPick={(t) => { setText(personalize(t.body, lastName)); document.getElementById("sms-text")?.focus(); }} />
             <label htmlFor="sms-text" className="sr-only">返信の文面</label>
             <textarea id="sms-text" value={text} onChange={(e) => setText(e.target.value)} rows={3}
               onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }}

@@ -121,6 +121,8 @@ erDiagram
 | dm_recipients | campaign_id, contact_id, token(UNIQUE), status(queued/sending/sent/failed/skipped), sent_at, response(call_wanted/replied/not_interested/opt_out), preferred_time, reply_text, device_key(SMS の送信端末), responded_at | UNIQUE(campaign_id, contact_id)。活動履歴として contacts と分離 |
 | dm_optouts | email_hash(UNIQUE), phone_hash(UNIQUE), contact_id, source | 配信停止。メールアドレスのハッシュで管理 |
 | sms_messages | contact_id(登録のない番号は null), phone_hash, phone_tail(登録のない番号の末尾4桁のみ), direction(in/out), body, device_key, status(received/sending/sent/failed), external_id(受信は UNIQUE), idempotency_key(UNIQUE), sent_by, read_at | SMS の個別のやり取り（P2-DM-18）。RLS：管理者・PM は全件、架電担当・TL は担当の顧客のみ読める。書き込みは関数経由のみ |
+| sms_templates | label, body({姓} 可・300字まで), sort_order, lp_variant(このパターンで送った人の専用ページ), created_by | SMS の定型文（P2-DM-19）。DM 配信の作成・個別のやり取りで選んで入れる。RLS：ログイン中は全員読める、追加・変更・削除は管理者・PM のみ |
+| dm_recipients（P2-DM-20 追加列） | pattern_template_id(→sms_templates, 削除時 null), pattern_label・pattern_body（送った時点の写し）, lp_variant | 1 つの配信の中で A・B パターンに分けて送った記録。パターン別の反応の集計に使う |
 | export_logs★ | actor_id, resource, filter jsonb, row_count, reason, exported_at | |
 | login_history★ | user_id, event(login/logout/failed/mfa), ip, user_agent, occurred_at | |
 | kpi_daily★ | date(JST), user_id, team_id, call_list_id, source, hour, calls, unique_contacts, connects, appointments, talk_sec | 集計キャッシュ。UNIQUE(全次元) |

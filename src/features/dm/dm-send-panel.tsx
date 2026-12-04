@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { fmtNum } from "@/lib/format";
 import { defaultSendCount } from "@/lib/dm-progress";
+import { cn } from "@/lib/utils";
+import { LP_VARIANT_LABEL, type SmsTemplate } from "@/lib/sms-templates";
 import { retryFailed, sendBatch, sendSmsBatch, setCampaignStatus } from "@/server/domain/dm/actions";
 
 const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
@@ -16,9 +18,15 @@ const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
  * メールは 25 通ずつ続けて、SMS は「送信間隔」秒あけて 1 台 1 通ずつ（画面を開いたまま）。途中で止められる。
  * 同じ人に 2 回送らないことは DB 側で保証する（別の画面で同時に押しても重複しない）。
  */
-export function DmSendPanel({ id, channel, status, queued, failedRetryable, sentSoFar, roomToday, senderOk }: {
+export function DmSendPanel({ id, channel, status, queued, failedRetryable, sentSoFar, roomToday, senderOk, templates = [] }: {
   id: string; channel: "email" | "sms"; status: string; queued: number; failedRetryable: number; sentSoFar: number; roomToday: number; senderOk: boolean;
+  templates?: SmsTemplate[];
 }) {
+  // 送る文面のパターン（P2-DM-20）。SMS で定型文があるときは、最初の 2 つ（A・B）を選んだ状態にする。空＝配信の本文
+  const usable = channel === "sms" ? templates : [];
+  const [patterns, setPatterns] = useState<string[]>(() => usable.slice(0, 2).map((t) => t.id));
+  const chosen = usable.filter((t) => patterns.includes(t.id));
+  const toggle = (tid: string) => setPatterns((p) => (p.includes(tid) ? p.filter((x) => x !== tid) : [...p, tid]));
   const router = useRouter();
   const [pending, start] = useTransition();
   const [progress, setProgress] = useState<number | null>(null);
@@ -46,7 +54,7 @@ export function DmSendPanel({ id, channel, status, queued, failedRetryable, sent
         toast.success(`${fmtNum(sent)}${unit}送信して止めました。残りは「${label === "配信する" ? "追加配信" : label}」でいつでも送れます`);
         break;
       }
-      const r = channel === "sms" ? await sendSmsBatch(id, left) : await sendBatch(id, left);
+      const r = channel === "sms" ? await sendSmsBatch(id, left, chosen.map((t) => t.id)) : await sendBatch(id, left);
       if (!r.ok) {
         if (i > 0 && retry < 2) { retry++; await sleep(2000 * retry); continue; }
         toast.error(sent ? `${fmtNum(sent)}${unit}送って止まりました：${r.error}` : r.error);
@@ -106,6 +114,35 @@ export function DmSendPanel({ id, channel, status, queued, failedRetryable, sent
 
   return (
     <div className="space-y-3">
+      {usable.length ? (
+        <div className="space-y-2 rounded-md border border-border p-3" data-testid="dm-patterns">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="送る文面">
+            <span className="mr-1 text-xs font-medium text-slate-600">送る文面</span>
+            <button type="button" aria-pressed={!chosen.length} disabled={pending} onClick={() => setPatterns([])}
+              className={cn("rounded-full border px-3 py-1 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", !chosen.length ? "border-accent-blue bg-blue-50 text-accent-blue" : "border-border bg-white text-slate-600 hover:bg-slate-50")}>配信の本文</button>
+            {usable.map((t) => (
+              <button key={t.id} type="button" aria-pressed={patterns.includes(t.id)} disabled={pending} onClick={() => toggle(t.id)} title={t.body}
+                className={cn("max-w-full truncate rounded-full border px-3 py-1 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", patterns.includes(t.id) ? "border-accent-blue bg-blue-50 text-accent-blue" : "border-border bg-white text-slate-600 hover:bg-slate-50")}>
+                {patterns.includes(t.id) ? "✓ " : ""}{t.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-slate-600" data-testid="dm-patterns-note">
+            {chosen.length === 0 ? "配信を作ったときの本文で送ります。"
+              : chosen.length === 1 ? `全員に「${chosen[0].label}」で送ります。`
+              : `${chosen.map((t) => `「${t.label}」`).join("・")}を同じ人数ずつ交互に送ります。パターン別の反応は下の表で比べられます。`}
+          </p>
+          {chosen.length ? (
+            <ul className="space-y-1">
+              {chosen.map((t) => (
+                <li key={t.id} className="rounded bg-slate-50 px-2 py-1 text-xs text-slate-700">
+                  <span className="font-medium">{t.label}</span>{t.lpVariant ? <span className="text-slate-500">（専用ページ {LP_VARIANT_LABEL[t.lpVariant]}）</span> : null}：{t.body}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (n > 0) run(); }}>
         <Field label="今回送信する人数" htmlFor="dm-count">
           <div className="flex items-center gap-1.5">

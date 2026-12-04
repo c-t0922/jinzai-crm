@@ -13,9 +13,11 @@ import { buildDmSms, SMS_BODY_MAX, smsSegments } from "@/lib/dm-sms";
 import { DM_MAX_TARGETS } from "@/lib/dm-progress";
 import { cn } from "@/lib/utils";
 import { GroupEditor, clean, type Group } from "@/features/call-lists/list-builder";
+import { SmsTemplatePicker } from "@/features/sms/sms-template-picker";
+import type { SmsTemplate } from "@/lib/sms-templates";
 import { createCampaign, previewDm, sendTestDm, type DmChannel, type DmPreview } from "@/server/domain/dm/actions";
 
-export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, senderName, origin, callers }: { senderOk: boolean; smsSenderOk: boolean; dailyLimit: number; smsDailyLimit: number; senderName: string; origin: string; callers: { id: string; name: string }[] }) {
+export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, senderName, origin, callers, smsTemplates = [] }: { smsTemplates?: SmsTemplate[]; senderOk: boolean; smsSenderOk: boolean; dailyLimit: number; smsDailyLimit: number; senderName: string; origin: string; callers: { id: string; name: string }[] }) {
   const router = useRouter();
   const [channel, setChannel] = useState<DmChannel>("sms");
   const [tpl, setTpl] = useState(DM_TEMPLATES[0].key);
@@ -94,6 +96,8 @@ export function DmBuilder({ senderOk, smsSenderOk, dailyLimit, smsDailyLimit, se
           <CardHeader><CardTitle>SMS の内容</CardTitle><span className={cn("tabular text-xs", smsLen > SMS_BODY_MAX ? "text-rose-600" : "text-slate-500")}>{smsLen} / {SMS_BODY_MAX} 文字</span></CardHeader>
           <CardContent className="space-y-3">
             {templatePicker}
+            <SmsTemplatePicker templates={smsTemplates} selectedId={tpl.startsWith("saved:") ? tpl.slice(6) : null} manageHref="/dm#sms-templates"
+              onPick={(t) => { setTpl(`saved:${t.id}`); setSmsBody(t.body); }} />
             <Field label="本文" htmlFor="dm-sms-body" hint={`${PLACEHOLDER_LAST_NAME} は相手の姓に置き換わります。一人ひとり専用のページ（カレンダーで日時を予約）へのリンク・「停止と返信」・送信者名は自動で末尾に付きます。`}>
               <Textarea id="dm-sms-body" rows={5} required value={smsBody} onChange={(e) => setSmsBody(e.target.value)} />
             </Field>
