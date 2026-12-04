@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
-  LayoutDashboard, PhoneCall, Users, ListChecks, CalendarCheck, CalendarDays, CheckSquare, UserRound, MessagesSquare, Briefcase, Building2, KanbanSquare, JapaneseYen, LineChart, Trophy, ListOrdered, Clock, Route, UserCog, UsersRound, Target, Database, Globe, Headphones, FileText, SlidersHorizontal, ShieldCheck, ScrollText, Upload, Mail, BellRing, Palette, Circle,
+  LayoutDashboard, PhoneCall, Users, ListChecks, CalendarCheck, CalendarDays, CheckSquare, UserRound, MessagesSquare, Briefcase, Building2, KanbanSquare, JapaneseYen, LineChart, Trophy, ListOrdered, Clock, Route, UserCog, UsersRound, Target, Database, Globe, Headphones, FileText, SlidersHorizontal, ShieldCheck, ScrollText, Upload, Mail, BellRing, MessageCircle, Palette, Circle,
   ChevronDown, ChevronsLeft, ChevronsRight, Menu, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -13,7 +13,7 @@ import type { AppBrand } from "@/lib/app-brand";
 import { BrandMark, BrandName } from "./brand-mark";
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  LayoutDashboard, PhoneCall, Users, ListChecks, CalendarCheck, CalendarDays, CheckSquare, UserRound, MessagesSquare, Briefcase, Building2, KanbanSquare, JapaneseYen, LineChart, Trophy, ListOrdered, Clock, Route, UserCog, UsersRound, Target, Database, Globe, Headphones, FileText, SlidersHorizontal, ShieldCheck, ScrollText, Upload, Mail, BellRing, Palette, Circle,
+  LayoutDashboard, PhoneCall, Users, ListChecks, CalendarCheck, CalendarDays, CheckSquare, UserRound, MessagesSquare, Briefcase, Building2, KanbanSquare, JapaneseYen, LineChart, Trophy, ListOrdered, Clock, Route, UserCog, UsersRound, Target, Database, Globe, Headphones, FileText, SlidersHorizontal, ShieldCheck, ScrollText, Upload, Mail, BellRing, MessageCircle, Palette, Circle,
 };
 
 function Icon({ name, className }: { name: string; className?: string }) {

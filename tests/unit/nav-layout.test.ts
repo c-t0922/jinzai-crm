@@ -33,8 +33,8 @@ describe("サイドメニューの並び", () => {
     expect(g[0].items.map((i) => i.href)).toEqual(["/dm", "/dashboard"]);
     const out = g.flatMap((x) => x.items.map((i) => i.href));
     expect([...out].sort()).toEqual([...all].sort());
-    // DM配信を抜かれた「DM」グループには DMの反応だけが残る
-    expect(g.find((x) => x.label === "DM")?.items.map((i) => i.href)).toEqual(["/dm-live"]);
+    // DM配信を抜かれた「DM」グループには DMの反応・SMSのやり取りが残る
+    expect(g.find((x) => x.label === "DM")?.items.map((i) => i.href)).toEqual(["/dm-live", "/messages"]);
   });
 
   it("権限・表示名は保存値ではなくコードの定義を使う", () => {

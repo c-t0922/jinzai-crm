@@ -109,6 +109,7 @@
 |---|---|---|---|
 | POST | `/api/webhooks/cti/{provider}` | Twilio署名検証 等 | 通話ステータス・録音完了。`webhook_events` で重複排除 |
 | POST | `/api/webhooks/lp` | HMAC-SHA256 署名 + タイムスタンプ（5分以内） | LP反響登録（Phase 4）。body は §3 |
+| POST | `/api/webhooks/sms?key=…&d={端末}` | URL の鍵（DB はハッシュのみ） | SMSGate の受信通知。全メッセージを `sms_messages` に記録（メッセージ ID で重複排除）、`d` は受けた端末（P2-DM-18） |
 
 ## 3. LP反響 受信スキーマ（Phase 4・案）
 ```json

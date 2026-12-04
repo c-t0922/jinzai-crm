@@ -176,7 +176,7 @@ export function DmLive({ rows: initialRows, hours, at: initialAt }: { rows: Live
                         <span title={fmtDateTime(r.activityAt)}>{ago(r.activityAt, now)}</span>
                       </TD>
                       <TD><Link href={`/contacts/${r.contactId}`} className="font-medium hover:text-accent-blue">{r.name}</Link>{r.pref ? <span className="ml-1 text-xs text-slate-500">{r.pref}</span> : null}</TD>
-                      <TD className="max-w-64 text-xs"><Status r={r} />{r.replyText ? <span className="mt-0.5 block truncate text-slate-600" title={r.replyText}>「{r.replyText}」</span> : null}</TD>
+                      <TD className="max-w-64 text-xs"><Status r={r} />{r.replyText ? <Link href={`/messages/${r.contactId}`} className="mt-0.5 block truncate text-slate-600 hover:text-accent-blue hover:underline" title={`${r.replyText}（SMSのやり取りを開く）`}>「{r.replyText}」</Link> : null}</TD>
                       <TD className="tabular text-xs">{r.openCount ? `${fmtNum(r.openCount)}回` : "—"}</TD>
                       <TD className="max-w-40 truncate text-xs text-slate-600" title={r.campaign}>{r.campaign}</TD>
                       <TD className="text-xs">{r.assignee ?? <span className="text-amber-700">未割当</span>}</TD>
