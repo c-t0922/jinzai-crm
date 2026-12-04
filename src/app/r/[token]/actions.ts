@@ -67,7 +67,7 @@ function syncBooking(t: string, slot: string, origin: string, test = false) {
   if (!cal) return;
   after(async () => {
     const { data } = await createSupabaseAnon().rpc("dm_reply_view", { p_token: t });
-    const v = (data ?? {}) as { lastName?: string | null; careerTiming?: string | null };
+    const v = (data ?? {}) as { lastName?: string | null; careerTiming?: string | null; variant?: number | null };
     const start = new Date(slot);
     const timing = v.careerTiming ? CAREER_TIMING_LABEL[v.careerTiming] : null;
     const r = await cal.book({
@@ -77,6 +77,8 @@ function syncBooking(t: string, slot: string, origin: string, test = false) {
       end: new Date(start.getTime() + EVENT_MINUTES * 60_000).toISOString(),
       description: [
         test ? "DM のテスト送信のリンクからの予約です（CRM には記録されていません）。" : "DMの専用ページからご予約いただいた方です。",
+        // どの専用ページから予約したか（P2-DM-22。A・B の定型文ごとに専用ページが決まっている）
+        v.variant === 1 || v.variant === 2 ? `予約したページ：LP${v.variant === 1 ? "①（特別オファー型）" : "②（問いかけ型）"}` : null,
         timing ? `転職の時期：${timing}` : null,
         "Google Meet の URL はご本人に自動で送っています。電話番号・ご本人のメモは CRM の架電センター（予約時刻から表示）で確認してください。",
       ].filter(Boolean).join("\n"),
