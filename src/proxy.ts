@@ -4,6 +4,15 @@ import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
 /** セッションの更新と未ログイン時のリダイレクト（楽観的チェック。本チェックは各ページ・API・RLS） */
 export async function proxy(request: NextRequest) {
+  // お客様向けの専用ページ（/r/）はログインと無関係。Supabase への問い合わせをせずにすぐ返す（表示を速くする）
+  if (request.nextUrl.pathname.startsWith("/r/")) {
+    const headers = new Headers(request.headers);
+    headers.set("x-lp", "1");
+    const res = NextResponse.next({ request: { headers } });
+    res.headers.set("X-Frame-Options", "DENY");
+    res.headers.set("Referrer-Policy", "same-origin");
+    return res;
+  }
   let response = NextResponse.next({ request });
   const supabase = createServerClient(supabaseUrl(), supabaseAnonKey(), {
     cookies: {
@@ -31,5 +40,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/|favicon.ico|.*\\.(?:svg|png|jpg|ico)$).*)"],
+  matcher: ["/((?!_next/|lp/|favicon.ico|.*\\.(?:svg|png|jpg|ico|woff2)$).*)"],
 };
