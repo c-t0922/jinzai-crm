@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -51,6 +52,8 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
   type PatternRow = { label: string | null; sent: number; opened: number; booked: number; replied: number; optOut: number };
   const patternRows = ((patternRaw ?? []) as PatternRow[]);
   const showPatterns = patternRows.some((p) => p.label);
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
   const c = ((rows ?? []) as CampaignRow[])[0];
   if (!c) notFound();
   // 条件に合う、まだ対象に入っていない人（分割配信の前に件数の上限つきで作った配信を続けて送るため）。数えられなければ出さない
@@ -119,7 +122,8 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
               ) : <p className="mt-1 text-xs text-slate-600">条件なし（送れる人全員）</p>}
             </div>
             {addable > 0 && c.targetCount < 30000 ? <DmExtendButton id={c.id} addable={Math.min(addable, 30000 - c.targetCount)} /> : null}
-            <DmSendPanel id={c.id} channel={c.channel} status={c.status} queued={c.queued} failedRetryable={c.failedRetryable} sentSoFar={c.sent + c.failed} roomToday={room} senderOk={canSend} templates={templates} />
+            <DmSendPanel id={c.id} channel={c.channel} status={c.status} queued={c.queued} failedRetryable={c.failedRetryable} sentSoFar={c.sent + c.failed} roomToday={room} senderOk={canSend} templates={templates}
+              campaignBody={c.body} senderName={String(s.sender_name ?? "")} origin={origin} />
             {rounds.length ? (
               <details className="rounded-md border border-border p-3 text-sm" open={rounds.length > 1}>
                 <summary className="cursor-pointer text-xs font-medium text-slate-600">日ごとの送信（{fmtNum(rounds.length)}日）</summary>
@@ -128,10 +132,13 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
                 </ul>
               </details>
             ) : null}
-            <details className="rounded-md border border-border bg-slate-50 p-3 text-sm">
-              <summary className="cursor-pointer text-xs font-medium text-slate-600">本文を確認</summary>
-              <p className="mt-2 whitespace-pre-wrap text-slate-700">{c.body}</p>
-            </details>
+            {/* SMS の送信中の配信は、送信欄で選んだ文面（A・B…）を送信欄の中で見せる（P2-DM-20） */}
+            {!isSms || c.status === "done" || c.status === "paused" ? (
+              <details className="rounded-md border border-border bg-slate-50 p-3 text-sm">
+                <summary className="cursor-pointer text-xs font-medium text-slate-600">本文を確認</summary>
+                <p className="mt-2 whitespace-pre-wrap text-slate-700">{c.body}</p>
+              </details>
+            ) : null}
           </CardContent>
         </Card>
 
