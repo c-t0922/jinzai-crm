@@ -9,6 +9,7 @@ import { fmtNum } from "@/lib/format";
 import { defaultSendCount } from "@/lib/dm-progress";
 import { cn } from "@/lib/utils";
 import { LP_VARIANT_LABEL, type SmsTemplate } from "@/lib/sms-templates";
+import { buildDmSms, smsSegments } from "@/lib/dm-sms";
 import { retryFailed, sendBatch, sendSmsBatch, setCampaignStatus } from "@/server/domain/dm/actions";
 
 const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
@@ -18,9 +19,9 @@ const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
  * メールは 25 通ずつ続けて、SMS は「送信間隔」秒あけて 1 台 1 通ずつ（画面を開いたまま）。途中で止められる。
  * 同じ人に 2 回送らないことは DB 側で保証する（別の画面で同時に押しても重複しない）。
  */
-export function DmSendPanel({ id, channel, status, queued, failedRetryable, sentSoFar, roomToday, senderOk, templates = [] }: {
+export function DmSendPanel({ id, channel, status, queued, failedRetryable, sentSoFar, roomToday, senderOk, templates = [], campaignBody = "", senderName = "", origin = "" }: {
   id: string; channel: "email" | "sms"; status: string; queued: number; failedRetryable: number; sentSoFar: number; roomToday: number; senderOk: boolean;
-  templates?: SmsTemplate[];
+  templates?: SmsTemplate[]; campaignBody?: string; senderName?: string; origin?: string;
 }) {
   // 送る文面のパターン（P2-DM-20）。SMS で定型文があるときは、最初の 2 つ（A・B）を選んだ状態にする。空＝配信の本文
   const usable = channel === "sms" ? templates : [];
@@ -174,6 +175,22 @@ export function DmSendPanel({ id, channel, status, queued, failedRetryable, sent
         <p className="text-sm" role="status">
           送信中… {fmtNum(progress)} / {fmtNum(n)} {unit}{waitLeft !== null ? `（次の送信まで ${waitLeft} 秒）` : ""}（この画面を開いたままにしてください）
         </p>
+      ) : null}
+      {channel === "sms" ? (
+        <details className="rounded-md border border-border bg-slate-50 p-3 text-sm" open data-testid="dm-body-preview">
+          <summary className="cursor-pointer text-xs font-medium text-slate-600">本文を確認（届く形・例：山田様）</summary>
+          <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2">
+            {(chosen.length ? chosen.map((t) => ({ key: t.id, label: t.label, body: t.body })) : [{ key: "_body", label: "配信の本文", body: campaignBody }]).map((x) => {
+              const full = buildDmSms({ body: x.body, lastName: "山田", senderName: senderName || "（送信者名）", origin: origin || "https://example.com", token: "x".repeat(10) });
+              return (
+                <div key={x.key} className="rounded-md border border-border bg-white p-3">
+                  <p className="text-xs font-medium text-slate-600">{x.label}<span className="ml-2 font-normal text-slate-500 tabular">{[...full].length}文字・約{smsSegments(full)}通分</span></p>
+                  <p className="mt-1.5 whitespace-pre-wrap break-all text-slate-700">{full}</p>
+                </div>
+              );
+            })}
+          </div>
+        </details>
       ) : null}
       {failedRetryable > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
