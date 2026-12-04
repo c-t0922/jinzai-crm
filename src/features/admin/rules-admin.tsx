@@ -41,6 +41,7 @@ export function RulesForm({ rules, editable }: { rules: Record<string, unknown>;
   const ch = rules.calling_hours as { start: string; end: string; days: number[]; enforce: boolean };
   const [hours, setHours] = useState(ch);
   const [prio, setPrio] = useState(rules.assignment_priority as string[]);
+  const [shared, setShared] = useState(rules.shared_queue === true);
   const [memoText, setMemoText] = useState(((rules.memo_templates as string[] | undefined) ?? []).join("\n"));
   const memoList = memoText.split("\n").map((x) => x.trim()).filter(Boolean);
   const nums = ["max_no_answer_attempts", "lock_ttl_minutes", "export_max_rows", "auto_logout_minutes"] as const;
@@ -70,6 +71,15 @@ export function RulesForm({ rules, editable }: { rules: Record<string, unknown>;
           {editable ? <Button size="sm" variant="outline" disabled={dis} onClick={() => save("calling_hours", hours)}>保存</Button> : null}
         </div>
         {!hours.enforce ? <p className="mt-1 text-xs text-amber-700">現在、時間外の発信ブロックが無効です（開発環境用）。本番では必ず有効にしてください。</p> : null}
+      </Row>
+      <Row title="架電センターを全員共通にする" desc="オンにすると担当に関係なく、全員が同じ一覧（担当が付いた顧客すべて＋DMに反応した人）を見て電話します。同じ人に同時に電話しないよう、開いている人がいる顧客は「対応中」になります">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-1 text-sm">
+            <input type="checkbox" className="size-4" data-testid="rule-shared-queue" disabled={!editable} checked={shared} onChange={(e) => setShared(e.target.checked)} />
+            全員共通（担当制を使わない）
+          </label>
+          {editable ? <Button size="sm" variant="outline" disabled={dis || shared === (rules.shared_queue === true)} onClick={() => save("shared_queue", shared)}>保存</Button> : null}
+        </div>
       </Row>
       <Row title="架電の優先順位" desc="架電センターのキュー・自動割り当ての順番">
         <ol className="space-y-1">
