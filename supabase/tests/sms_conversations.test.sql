@@ -1,6 +1,6 @@
 -- P2-DM-18 スカウトスケバン内で SMS の個別やり取り（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(31);
+select plan(35);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -84,6 +84,21 @@ select is((dm_sms_sent_today()->>'2')::int, (select count(*)::int from ppl where
 select lives_ok($$select sms_send_claim((select contact_id from ppl where n = 1), '2通目', 'idem-0004', array['1','2'])$$, '上限までは送れる');
 select is(sms_send_claim((select contact_id from ppl where n = 1), '3通目', 'idem-0005', array['1','2'])->>'blocked',
   'daily_limit', '端末ごとの 1 日の上限を超えて送らない');
+select pg_temp.logout();
+
+-- ---------- DM に反応した人（P2-DM-23） ----------
+select pg_temp.logout();
+create temp table tok3 as select r.token from dm_recipients r where r.contact_id = (select contact_id from ppl where n = 3) and r.campaign_id = (select cid from camp);
+grant select on tok3 to anon;
+set local role anon;
+select ok(dm_mark_opened((select token from tok3)), '3 人目が専用ページを開く');
+reset role;
+select pg_temp.login('admin@example.test');
+select is((select x->>'dmReaction' from jsonb_array_elements(sms_threads()) x where x->>'contactId' = (select contact_id::text from ppl where n = 3)), 'opened',
+  'SMS のやり取りが無くても、DM に反応した人は一覧に並ぶ');
+select is(sms_thread((select contact_id from ppl where n = 3))->>'blockReason', null, 'DM に反応した人には会話を始めて送れる');
+select ok(not exists(select 1 from jsonb_array_elements(sms_threads()) x where x->>'contactId' = (select contact_id::text from ppl where n = 2) and x->>'lastBody' like '%まだSMS%'),
+  '配信停止した人は「反応した人」として並べない');
 select pg_temp.logout();
 
 -- ---------- 権限 ----------

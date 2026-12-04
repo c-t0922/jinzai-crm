@@ -4,7 +4,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import {
   AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, ExternalLink, Headphones, History, Keyboard, Loader2, Mic, MicOff,
-  Copy, Phone, PhoneCall, PhoneMissed, PhoneOff, RefreshCw, SkipForward, Sparkles, WifiOff,
+  Copy, MessageCircle, Phone, PhoneCall, PhoneMissed, PhoneOff, RefreshCw, SkipForward, Sparkles, WifiOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -652,6 +652,11 @@ export function CallCenter(props: {
                       {contact.name}
                       <Link href={`/contacts/${contact.id}`} target="_blank" className="text-slate-400 hover:text-accent-blue" aria-label="顧客詳細を別タブで開く">
                         <ExternalLink className="size-4" />
+                      </Link>
+                      {/* DM に反応した人などと SMS でやり取りする（P2-DM-23）。架電中の画面を残すため別タブで開く */}
+                      <Link href={`/messages/${contact.id}`} target="_blank" data-testid="call-sms"
+                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-slate-600 ring-1 ring-border hover:bg-slate-50 hover:text-accent-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <MessageCircle className="size-3.5" aria-hidden /> SMS
                       </Link>
                     </h2>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">

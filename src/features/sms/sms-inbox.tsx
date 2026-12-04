@@ -17,6 +17,8 @@ import { SmsTemplatePicker } from "./sms-template-picker";
 export type SmsThreadRow = {
   key: string; contactId: string | null; name: string; pref: string | null; lastAt: string; unread: number;
   lastBody: string | null; lastDirection: "in" | "out" | null; assignee: string | null; optedOut?: boolean;
+  /** DM への反応（P2-DM-23）。booked＝予約、call_wanted＝電話希望、replied＝SMS で返信、opened＝専用ページを開いた */
+  dmReaction?: "booked" | "call_wanted" | "replied" | "opened" | null;
 };
 export type SmsMsg =
   | { id: string; kind: "sms"; direction: "in" | "out"; body: string; status: "received" | "sending" | "sent" | "failed"; at: string; deviceKey: string | null; sentBy?: string | null; errorCode?: string | null }
@@ -32,6 +34,13 @@ const ago = (iso: string, now: number) => {
   return m < 1 ? "たった今" : m < 60 ? `${m}分前` : m < 24 * 60 ? `${Math.floor(m / 60)}時間前` : fmtDateTime(iso);
 };
 const hrefOf = (t: { key: string }) => `/messages/${t.key}`;
+const VIEWS = [{ id: "all", label: "すべて" }, { id: "unread", label: "未読" }, { id: "dm", label: "DM反応" }] as const;
+const REACTION = {
+  booked: { label: "予約", tone: "emerald" },
+  call_wanted: { label: "電話希望", tone: "emerald" },
+  replied: { label: "返信", tone: "amber" },
+  opened: { label: "ページを開いた", tone: "blue" },
+} as const;
 
 /** 表示中だけ一定間隔で fn を呼ぶ（背面のタブでは止め、戻ったらすぐ呼ぶ） */
 function usePoll(fn: () => void, sec: number) {
@@ -50,7 +59,7 @@ export function SmsInbox({ threads: initial, selectedKey, thread, senderName, li
   templates?: SmsTemplate[]; lastName?: string | null; canManageTemplates?: boolean;
 }) {
   const [threads, setThreads] = useState(initial);
-  const [onlyUnread, setOnlyUnread] = useState(false);
+  const [view, setView] = useState<"all" | "unread" | "dm">("all");
   const [now, setNow] = useState(() => Date.now());
   // サーバーから新しい一覧が来たら置き換える（送信後の再読み込みなど）
   const [src, setSrc] = useState(initial);
@@ -62,7 +71,7 @@ export function SmsInbox({ threads: initial, selectedKey, thread, senderName, li
   }, []);
   usePoll(reload, LIST_SEC);
 
-  const shown = onlyUnread ? threads.filter((t) => t.unread > 0 || t.key === selectedKey) : threads;
+  const shown = threads.filter((t) => view === "all" || t.key === selectedKey || (view === "unread" ? t.unread > 0 : !!t.dmReaction));
   const unreadTotal = threads.reduce((n, t) => n + (t.unread > 0 ? 1 : 0), 0);
 
   return (
@@ -74,19 +83,20 @@ export function SmsInbox({ threads: initial, selectedKey, thread, senderName, li
             <h1 className="text-base font-semibold">SMSのやり取り</h1>
             <p className="text-xs text-slate-500">{unreadTotal > 0 ? `未読のある会話 ${unreadTotal}件` : "未読はありません"}</p>
           </div>
-          <div className="flex rounded-md text-xs ring-1 ring-border" role="group" aria-label="表示する会話">
-            <button type="button" onClick={() => setOnlyUnread(false)} aria-pressed={!onlyUnread}
-              className={cn("rounded-l-md px-2.5 py-1.5", !onlyUnread ? "bg-primary text-white" : "bg-white text-slate-600 hover:bg-slate-50")}>すべて</button>
-            <button type="button" onClick={() => setOnlyUnread(true)} aria-pressed={onlyUnread}
-              className={cn("rounded-r-md px-2.5 py-1.5", onlyUnread ? "bg-primary text-white" : "bg-white text-slate-600 hover:bg-slate-50")}>未読</button>
+          <div className="flex shrink-0 rounded-md text-xs ring-1 ring-border" role="group" aria-label="表示する会話">
+            {VIEWS.map((v, i) => (
+              <button key={v.id} type="button" onClick={() => setView(v.id)} aria-pressed={view === v.id}
+                className={cn("px-2.5 py-1.5", i === 0 && "rounded-l-md", i === VIEWS.length - 1 && "rounded-r-md",
+                  view === v.id ? "bg-primary text-white" : "bg-white text-slate-600 hover:bg-slate-50")}>{v.label}</button>
+            ))}
           </div>
         </div>
         <ul className="min-h-0 flex-1 overflow-y-auto" data-testid="sms-thread-list">
           {listError ? <li className="p-4"><ErrorState title="読み込めませんでした" description="時間をおいて再読み込みしてください" /></li> : null}
           {!listError && !shown.length ? (
             <li className="p-4">
-              <EmptyState title={onlyUnread ? "未読の会話はありません" : "まだやり取りはありません"}
-                description={onlyUnread ? undefined : "SMS の DM にお客様が返信すると、ここに会話が並びます"} />
+              <EmptyState title={view === "unread" ? "未読の会話はありません" : view === "dm" ? "DMに反応した人はいません" : "まだやり取りはありません"}
+                description={view === "unread" ? undefined : "DM の専用ページを開いた人・予約した人・SMS で返信した人が、ここに並びます"} />
             </li>
           ) : null}
           {shown.map((t) => (
@@ -102,7 +112,8 @@ export function SmsInbox({ threads: initial, selectedKey, thread, senderName, li
                   <span className="flex items-baseline justify-between gap-2">
                     <span className={cn("truncate text-sm", t.unread ? "font-semibold text-slate-900" : "font-medium text-slate-700")}>
                       {t.name}{t.contactId ? <span className="font-normal text-slate-500"> 様</span> : null}
-                      {t.optedOut ? <Badge tone="rose" className="ml-1.5 align-middle">配信停止</Badge> : null}
+                      {t.optedOut ? <Badge tone="rose" className="ml-1.5 align-middle">配信停止</Badge>
+                        : t.dmReaction ? <Badge tone={REACTION[t.dmReaction].tone} className="ml-1.5 align-middle">{REACTION[t.dmReaction].label}</Badge> : null}
                     </span>
                     <span className="shrink-0 text-[11px] text-slate-500">{ago(t.lastAt, now)}</span>
                   </span>
