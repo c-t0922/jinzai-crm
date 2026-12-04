@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PhoneCall } from "lucide-react";
+import { MessageCircle, PhoneCall } from "lucide-react";
 import { requireUser } from "@/server/auth/session";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { PageBody, PageHeader } from "@/components/layout/page";
@@ -65,6 +65,11 @@ export default async function ContactDetail({ params }: { params: Promise<{ id: 
             {can(me.roles, "callcenter.use") && c.callable && ["new", "recall"].includes(c.queue_state) ? (
               <Link href={`/call-center?contact=${c.id}`} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-600 px-3.5 text-sm font-medium text-white hover:bg-emerald-700">
                 <PhoneCall className="size-4" /> 架電センターで開く
+              </Link>
+            ) : null}
+            {can(me.roles, "callcenter.use") ? (
+              <Link href={`/messages/${c.id}`} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-white px-3.5 text-sm font-medium hover:bg-slate-50">
+                <MessageCircle className="size-4" /> SMSのやり取り
               </Link>
             ) : null}
             <ContactActions contactId={c.id} canConsent={can(me.roles, "admin.consents")} suppressed={c.is_suppressed} />

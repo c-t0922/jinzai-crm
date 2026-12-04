@@ -337,7 +337,8 @@ export async function setupSmsInbound(): Promise<R<{ registered: number; total: 
     if (error) throw new Error(error.message);
     const url = `${await siteOrigin()}/api/webhooks/sms?key=${key}`;
     const devices = provider.devices();
-    const ok = await Promise.all(devices.map((d) => provider.registerInbound(d.key, url)));
+    // 端末ごとに URL に端末の番号を付ける（受けた端末から返事を送るため。P2-DM-18）
+    const ok = await Promise.all(devices.map((d) => provider.registerInbound(d.key, `${url}&d=${encodeURIComponent(d.key)}`)));
     return { ok: true, data: { registered: ok.filter(Boolean).length, total: devices.length } };
   } catch (e) {
     return fail(e);
