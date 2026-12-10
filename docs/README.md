@@ -21,5 +21,7 @@
 | 15 | [本番環境の構成と運用開始手順](15_production_setup.md) | Cloudflare・Supabase（無料）、最初の管理者、招待、CSV 取り込み、手動発信 |
 | 16 | [kintone API 取り込み](16_kintone_api_import.md) | 読み取り専用の安全設計、APIトークンの発行手順、所要時間 |
 | 17 | [UI・UX 改善（2026-11-30）](17_ux_improvement.md) | 問題点、改善後の画面構成・動線、デザインの決まり、改善前後の比較 |
+| 18 | [DM の予約を Google カレンダーへ](18_google_calendar.md) | Apps Script の設定手順・コード、空き時間だけを予約枠に出す設定 |
+| 19 | [KPI を毎晩スプレッドシートへ](19_kpi_spreadsheet.md) | 書き出す項目と定義、設定手順（約 5 分）、止め方 |
 
 プロジェクト全体のルール・禁止事項はリポジトリ直下の [CLAUDE.md](../CLAUDE.md) を参照。
