@@ -1,160 +1,384 @@
-import { ArrowRight } from "lucide-react";
+"use client";
+import { Suspense, use, useState } from "react";
+import { ArrowRight, Check, ChevronDown, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { Day } from "./lp-mobile";
 
 /**
- * LP③ 面談担当・西島のイラスト入り（2026-12-11 社長指示「反応した人には西島の紹介文を含めて LP を送りたい。
- * 転職ではなくキャリア面談として」「候補Bのデザインを、プロの Web デザイナーが作ったように」）。
- * 12/10 のデザイン案 B（白・ラベンダー・青の多面体・黒の実績帯・似顔絵）を土台に、雑誌のような余白と文字組みで仕上げた。
- * 実績の数字（面談人数・年収 1,000 万円の社員など）は確認できていないので載せない。西島の紹介は LP①② と同じ事実だけ。
- * 予約・電話希望・停止の動きは MobileLp と共通（このコンポーネントは本文だけ）。動きは lp-motion.css の共通の仕組みを使う。
+ * LP③ 面談担当・西島のイラスト入り（2026-12-11 社長指示）。
+ *  - 「反応した人には西島の紹介文を含めて LP を送りたい。転職ではなくキャリア面談として」
+ *  - 「候補B（似顔絵）のデザインを、プロの Web デザイナーが作ったように」
+ *  - 「単調でワクワク感がない。Apple・Amazon の役員が考えたような動線で、2 人に 1 人が予約したくなるように。
+ *     AI が作ったように見せず、手の込んだ風に」
+ * 方針：
+ *  - 最初の画面で「本物の空き日時」を見せ、1 タップでその日時の予約画面を開く（迷う手間を減らす）
+ *  - 30 秒のタイプ診断で「自分ごと」にしてから予約に誘う。診断は目安で、結果ごとに面談で話すことを示すだけ
+ *  - 紙・マスキングテープ・手書きの丸や矢印で、人の手で作った温度を出す。手書き文字は使う字だけの書体（約 10KB）
+ *  - 実績の数字（面談人数・年収 1,000 万円の社員など）は確認できていないので載せない。西島の紹介は LP①② と同じ事実だけ
+ * 予約・電話希望・停止の動きは MobileLp と共通（このコンポーネントは本文だけ）。
  */
 export const ADVISOR_CTA = "無料キャリア面談を予約する";
 
 const iv = (i: number, d?: string) => ({ "--i": i, ...(d ? { "--d": d } : {}) }) as React.CSSProperties;
-const en = "[font-family:'Helvetica_Neue',Arial,'Hiragino_Sans',sans-serif]";
+/** 手書きの書体（scripts/lp-font-subset.py で使う字だけにした Klee One） */
+const hand = "[font-family:'LP_Hand','Klee_One',cursive]";
+const serif = "[font-family:'LP_Serif_En',Georgia,serif] italic";
 
-const CONCERNS = [
-  { t: "頑張っているのに、給料が上がらない", d: "やり方ではなく、仕事の選び方に原因があるのかもしれません。" },
-  { t: "今の仕事を続けていいのか、迷っている", d: "続ける・変える、どちらが合うかを一緒に整理します。" },
-  { t: "自分の強みが、よく分からない", d: "これまでの経験を、伝わる言葉にしていきます。" },
-];
-const GAINS = [
-  { t: "自分の強みが、言葉になる", d: "やってきたことを整理し、仕事にどう活かせるかをお伝えします。" },
-  { t: "キャリアの道すじが見える", d: "今の会社で伸ばす道も含めて、現実的な次の一歩を考えます。" },
-  { t: "転職を無理に勧めません", d: "転職するかどうかは、話してから決めて大丈夫です。" },
-];
-const STEPS = [
-  { t: "このページで日時を選ぶ", d: "空いている時間から選ぶだけ。1分で終わります。" },
-  { t: "オンラインで30分話す", d: "スマホで参加できます（Google Meet）。" },
-  { t: "強みと道すじを持ち帰る", d: "その場で何かを決める必要はありません。" },
-];
+const WD = ["日", "月", "火", "水", "木", "金", "土"];
+const slotParts = (iso: string) => {
+  const d = new Date(new Date(iso).getTime() + 9 * 3600_000);
+  return { md: `${d.getUTCMonth() + 1}/${d.getUTCDate()}`, w: WD[d.getUTCDay()], t: `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}` };
+};
+/** 空いている日時を早い順に n 件（同じ日に偏らないよう、1 日 2 件まで） */
+function nextSlots(days: Day[], n: number) {
+  const out: string[] = [];
+  for (const d of days) {
+    let k = 0;
+    for (const s of d.slots) if (s.ok && k < 2 && out.length < n) { out.push(s.at); k++; }
+    if (out.length >= n) break;
+  }
+  return out;
+}
 
-/** デザイン案 B の青い多面体（飾り）。面ごとに順に組み上がる */
-function Facets({ className }: { className?: string }) {
-  const f = [
-    { p: "250,0 385,115 250,115", c: "#3586ff" }, { p: "250,0 135,115 250,115", c: "#1e76ff" },
-    { p: "135,115 385,115 360,136 160,136", c: "#087aff" }, { p: "60,136 265,136 265,410 0,340", c: "#0064ff" },
-    { p: "265,136 540,136 540,410 265,410", c: "#0782ff" }, { p: "0,480 70,410 265,410 265,700 0,700", c: "#1e76ff" },
-    { p: "265,410 540,410 540,700 265,700", c: "#098aff" },
-  ];
+/* ---------------- 手描きの飾り（SVG。線が描かれるように出る） ---------------- */
+function HandCircle({ className }: { className?: string }) {
   return (
-    <svg aria-hidden viewBox="0 0 540 700" className={cn("lp-reveal pointer-events-none", className)} preserveAspectRatio="xMidYMin meet">
-      {f.map((x, i) => <polygon key={i} points={x.p} fill={x.c} className="lp-facet" style={iv(i)} />)}
+    <svg aria-hidden viewBox="0 0 200 90" preserveAspectRatio="none" className={cn("pointer-events-none absolute overflow-visible", className)}>
+      <path className="lp-draw" pathLength={1} d="M150 10 C 95 -2, 18 8, 8 40 C 0 70, 70 86, 128 80 C 180 74, 198 52, 190 30 C 183 12, 150 4, 112 8" fill="none" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
-
-const ctaBase = "lp-cta-fx flex h-[60px] w-full items-center justify-between gap-2 whitespace-nowrap rounded-md px-5 text-[clamp(15px,4.5vw,17px)] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2";
-
-export function AdvisorLp({ honor, onCta }: { honor: string | null; onCta: () => void }) {
+function HandArrow({ className, style }: { className?: string; style?: React.CSSProperties }) {
   return (
-    <div className="text-[#0a0a0a]">
-      {/* ファーストビュー：問いかけ → 似顔絵と名札 */}
-      <section className="relative px-5 pb-6 pt-7" aria-labelledby="lp-title">
-        <p className={cn("lp-line text-[11px] font-bold uppercase tracking-[0.22em] text-[var(--accent)]", en)}><span style={iv(0)}>Career Session{honor ? ` — for ${honor}` : ""}</span></p>
-        <h1 id="lp-title" aria-label="その頑張り、年収に変えませんか。" className="mt-4 text-[clamp(38px,12.2vw,52px)] font-bold leading-[1.16] tracking-[-0.035em]">
+    <svg aria-hidden viewBox="0 0 80 60" className={cn("pointer-events-none overflow-visible", className)} style={style}>
+      <path className="lp-draw" pathLength={1} d="M6 6 C 14 34, 34 50, 70 48 M58 38 L71 48 L58 56" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function Squiggle({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 120 12" preserveAspectRatio="none" className={cn("pointer-events-none overflow-visible", className)}>
+      <path className="lp-draw" pathLength={1} d="M2 8 Q 12 1, 22 7 T 42 7 T 62 7 T 82 7 T 102 7 T 118 6" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+/** 回るシール（無料・30分・オンライン） */
+function Sticker({ className }: { className?: string }) {
+  return (
+    <div aria-hidden className={cn("lp-badge-in grid size-[92px] place-items-center rounded-full bg-[var(--accent)] text-white shadow-[0_6px_0_rgb(0_0_0/0.12)]", className)}>
+      <svg viewBox="0 0 100 100" className="lp-spin absolute size-[92px]" data-anim>
+        <defs><path id="lp3-ring" d="M50 50 m-37 0 a37 37 0 1 1 74 0 a37 37 0 1 1 -74 0" /></defs>
+        <text fill="#fff" fontSize="10.5" fontWeight="700" textLength={228} lengthAdjust="spacing"><textPath href="#lp3-ring" textLength={228} lengthAdjust="spacing">相談無料 ✳ 30分 ✳ オンライン ✳</textPath></text>
+      </svg>
+      <span className="relative text-center text-[22px] font-black leading-none tracking-tight">¥0</span>
+    </div>
+  );
+}
+/** マスキングテープ */
+const Tape = ({ className }: { className?: string }) => <span aria-hidden className={cn("lp3-tape absolute h-6 w-[86px]", className)} />;
+
+/* ---------------- 最短の空き日時（1 タップで予約画面へ） ---------------- */
+function QuickSlots({ slots, onPick, onMore, tone = "light" }: { slots: Promise<Day[]>; onPick: (at: string) => void; onMore: () => void; tone?: "light" | "dark" }) {
+  const days = use(slots);
+  const list = nextSlots(days, 3);
+  const dark = tone === "dark";
+  if (list.length === 0) {
+    return (
+      <button type="button" onClick={onMore} className={cn("mt-3 w-full rounded-xl border-2 border-dashed px-4 py-3 text-left text-[13px] font-semibold", dark ? "border-white/50 text-white" : "border-[#121212]/25")}>
+        ただいま空きを調整中です。お電話での相談を受け付けています →
+      </button>
+    );
+  }
+  return (
+    <div className="mt-3 grid grid-cols-3 gap-2" data-testid="lp3-quick-slots">
+      {list.map((at, i) => {
+        const p = slotParts(at);
+        return (
+          <button key={at} type="button" onClick={() => onPick(at)} style={iv(i)}
+            className={cn("lp3-chip group flex min-h-[74px] flex-col items-center justify-center rounded-xl border-2 px-1 py-2 tabular-nums transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+              dark ? "border-white/80 bg-white text-[#121212] focus-visible:ring-white focus-visible:ring-offset-[var(--accent)]" : "border-[#121212] bg-white shadow-[3px_3px_0_#121212] focus-visible:ring-[var(--accent)]")}>
+            <span className="text-[11px] font-semibold text-[#6b6b6b]">{p.md}（{p.w}）</span>
+            <span className="text-[20px] font-black leading-tight tracking-tight">{p.t}</span>
+            <span className="mt-0.5 text-[10px] font-bold text-[var(--accent)]">この時間で予約</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+function QuickSlotsFallback({ dark }: { dark?: boolean }) {
+  return (
+    <div className="mt-3 grid grid-cols-3 gap-2" role="status" aria-label="空いている日時を確認しています">
+      {[0, 1, 2].map((i) => <span key={i} className={cn("h-[74px] animate-pulse rounded-xl", dark ? "bg-white/25" : "bg-[#121212]/[0.07]")} />)}
+    </div>
+  );
+}
+/** 画面下の固定バー用：一番早い空き（例「12/14（月）10:00〜」） */
+export function FirstSlotLabel({ slots }: { slots: Promise<Day[]> }) {
+  const at = nextSlots(use(slots), 1)[0];
+  if (!at) return <>お電話での相談も受付中</>;
+  const p = slotParts(at);
+  return <>最短 {p.md}（{p.w}）{p.t}〜</>;
+}
+
+/* ---------------- 30 秒タイプ診断 ---------------- */
+type TypeKey = "up" | "sort" | "try";
+const QUIZ: { q: string; a: { t: string; k: TypeKey }[] }[] = [
+  { q: "今のお仕事、いちばん近いのは？", a: [{ t: "成果は出しているのに、評価や給料が物足りない", k: "up" }, { t: "このままでいいのか、なんとなく不安", k: "sort" }, { t: "新しいことに挑戦してみたい", k: "try" }] },
+  { q: "「あなたの強みは？」と聞かれたら？", a: [{ t: "数字や実績で話せる", k: "up" }, { t: "うまく言葉にできない", k: "sort" }, { t: "人と関わることなら自信がある", k: "try" }] },
+  { q: "1年後、どうなっていたい？", a: [{ t: "年収を上げていたい", k: "up" }, { t: "自分に合う働き方を見つけていたい", k: "sort" }, { t: "新しい分野で力を試していたい", k: "try" }] },
+];
+const TYPES: Record<TypeKey, { name: string; en: string; lead: string; talk: string }> = {
+  up: { name: "伸びしろ型", en: "Undervalued", lead: "実力に、評価や年収が追いついていないかもしれません。", talk: "今の経験が、ほかの会社ならどう評価されるのかを一緒に確かめます。" },
+  sort: { name: "整理型", en: "Rediscover", lead: "強みが言葉になると、選べる道が一気に広がるタイプです。", talk: "これまでのお仕事を一緒に棚卸しして、あなたの強みを言葉にします。" },
+  try: { name: "挑戦型", en: "Explorer", lead: "経験を、新しい場所で活かせる力を持っています。", talk: "今の経験を活かせる分野と、無理のない次の一歩を一緒に考えます。" },
+};
+const KEYS: TypeKey[] = ["up", "sort", "try"];
+/** いちばん多く選んだタイプ。同数なら最初の質問の答えを優先 */
+function judge(ans: TypeKey[]): TypeKey {
+  const n: Record<TypeKey, number> = { up: 0, sort: 0, try: 0 };
+  for (const a of ans) n[a]++;
+  const max = Math.max(n.up, n.sort, n.try);
+  if (n[ans[0]] === max) return ans[0];
+  return KEYS.find((k) => n[k] === max) ?? "up";
+}
+function Quiz({ onCta }: { onCta: () => void }) {
+  const [ans, setAns] = useState<TypeKey[]>([]);
+  const step = ans.length;
+  const done = step >= QUIZ.length;
+  const r = done ? TYPES[judge(ans)] : null;
+  return (
+    <div className="relative rounded-[20px] border-2 border-[#121212] bg-white p-5 shadow-[6px_6px_0_#121212]" data-testid="lp3-quiz">
+      <div className="flex items-center justify-between text-[11px] font-bold tracking-[0.14em] text-[#6b6b6b]">
+        <span aria-live="polite">{done ? "RESULT" : `Q${step + 1} / ${QUIZ.length}`}</span>
+        <span className="flex gap-1" aria-hidden>{QUIZ.map((_, i) => <span key={i} className={cn("h-1.5 w-6 rounded-full transition-colors duration-300", i < step || done ? "bg-[var(--accent)]" : "bg-[#121212]/10")} />)}</span>
+      </div>
+      {!done ? (
+        <div key={step} className="lp3-swap">
+          <p className="mt-4 text-[19px] font-bold leading-snug">{QUIZ[step].q}</p>
+          <div className="mt-4 grid gap-2" role="group" aria-label={QUIZ[step].q}>
+            {QUIZ[step].a.map((a) => (
+              <button key={a.t} type="button" onClick={() => setAns((x) => [...x, a.k])}
+                className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-[#121212]/15 bg-[#faf5ec] px-4 py-3 text-left text-[14px] font-semibold leading-snug transition active:scale-[0.98] active:bg-[var(--accent)] active:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
+                {a.t}<ArrowRight className="size-4 shrink-0 opacity-40" aria-hidden />
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : r ? (
+        <div className="lp3-swap" role="status">
+          <p className="mt-4 text-[12px] font-semibold text-[#6b6b6b]">あなたは…</p>
+          <p className="relative mt-1 inline-block text-[34px] font-black leading-none tracking-tight">
+            {r.name}
+            <Squiggle className="absolute -bottom-2.5 left-0 h-3 w-full text-[var(--hot)]" />
+          </p>
+          <p className={cn("mt-3 text-[15px] text-[var(--accent)]", serif)}>{r.en}</p>
+          <p className="mt-3 text-[14px] font-semibold leading-relaxed">{r.lead}</p>
+          <div className="mt-4 rounded-xl bg-[#eef4ff] p-4">
+            <p className="text-[11px] font-bold tracking-[0.1em] text-[var(--accent)]">西島との面談では</p>
+            <p className="mt-1 text-[13.5px] leading-relaxed text-[#2b2b2b]">{r.talk}</p>
+          </div>
+          <button type="button" onClick={onCta} className="lp-cta-fx mt-4 flex h-14 w-full items-center justify-between rounded-xl bg-[var(--accent)] px-5 text-[15px] font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2">
+            この話を西島に聞いてみる<ArrowRight className="size-5" aria-hidden />
+          </button>
+          <button type="button" onClick={() => setAns([])} className="mt-3 flex w-full items-center justify-center gap-1.5 text-[12px] text-[#6b6b6b] underline-offset-4 hover:underline">
+            <RotateCcw className="size-3.5" aria-hidden />もう一度やる
+          </button>
+          <p className="mt-2 text-center text-[10.5px] text-[#8a8a8a]">※ かんたんな目安です。</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* ---------------- 面談の様子（会話の例） ---------------- */
+const CHAT: { me?: boolean; t: string }[] = [
+  { me: true, t: "転職するか決めていなくても、大丈夫ですか？" },
+  { t: "もちろんです。まずは今のお仕事の話を聞かせてください。" },
+  { me: true, t: "強みと言われても、思いつかなくて…" },
+  { t: "一緒に振り返ると、意外なところに出てきますよ。そこから整理しましょう。" },
+];
+const Avatar = ({ className }: { className?: string }) => (
+  // eslint-disable-next-line @next/next/no-img-element -- 静的な小さい画像。next/image の最適化サーバーを通さず軽くする
+  <img src="/lp/nishijima.v1.webp" alt="" aria-hidden width={720} height={567} className={cn("shrink-0 rounded-full border-2 border-[#121212] bg-[#faf5ec] object-cover object-[50%_18%]", className)} />
+);
+
+const FAQ = [
+  { q: "本当に無料ですか？", a: "はい。相談料はかかりません。" },
+  { q: "転職するつもりがなくても大丈夫？", a: "大丈夫です。今の会社で伸ばす道も含めて、一緒に考えます。" },
+  { q: "何か準備は必要ですか？", a: "特に必要ありません。スマホがあれば参加できます（Google Meet）。" },
+  { q: "無理に転職を勧められませんか？", a: "転職を無理に勧めることはありません。決めるのは、話してからで大丈夫です。" },
+];
+const FACETS: [string, string][] = [
+  ["250,0 385,115 250,115", "#3586ff"], ["250,0 135,115 250,115", "#1e76ff"], ["135,115 385,115 360,136 160,136", "#4b95ff"],
+  ["60,136 265,136 265,410 0,340", "#0a6bff"], ["265,136 540,136 540,410 265,410", "#2a84ff"], ["0,480 70,410 265,410 265,700 0,700", "#1e76ff"],
+  ["265,410 540,410 540,700 265,700", "#3a8fff"],
+];
+
+export function AdvisorLp({ honor, slots, onCta, onPick }: { honor: string | null; slots: Promise<Day[]>; onCta: () => void; onPick: (at: string) => void }) {
+  return (
+    <div className="lp3 bg-[#faf5ec] text-[#121212]">
+      {/* ===== ファーストビュー：問いかけ・似顔絵・最短の空き ===== */}
+      <section className="relative overflow-hidden px-5 pb-8 pt-6" aria-labelledby="lp-title">
+        <p className="lp-line text-[12px] font-bold tracking-[0.06em]">
+          <span style={iv(0)}><span className="mr-2 inline-block rounded-full bg-[#121212] px-2.5 py-1 text-[10px] tracking-[0.16em] text-white">CAREER SESSION</span>{honor ? `${honor}へ` : "あなたへ"}</span>
+        </p>
+        <h1 id="lp-title" aria-label="その頑張り、年収に変えませんか。" className="mt-5 text-[clamp(38px,12.4vw,54px)] font-black leading-[1.14] tracking-[-0.04em]">
           <span className="lp-line"><span style={iv(1)}>その頑張り、</span></span>
-          <span className="lp-line"><span style={iv(2)}><span className="text-[var(--accent)]">年収</span>に</span></span>
+          <span className="lp-line lp3-open"><span style={iv(2)}><span className="relative inline-block px-1 text-[var(--accent)]">年収<HandCircle className="-left-2 -top-1.5 h-[calc(100%+12px)] w-[calc(100%+16px)] text-[var(--hot)]" /></span>に</span></span>
           <span className="lp-line"><span style={iv(3)}>変えませんか。</span></span>
         </h1>
-        <p className="lp-line mt-5 text-[15px] leading-[1.85] text-[#3a3a3a]"><span style={iv(4)}>面談担当の西島が、あなたの強みとこれからのキャリアを一緒に整理します。転職するかどうかは、話してから決めて大丈夫です。</span></p>
+        <p className="lp-line mt-5 text-[14.5px] font-medium leading-[1.9] text-[#3d3d3d]"><span style={iv(4)}>面談担当の西島が、あなたの強みとこれからを一緒に整理します。転職するかどうかは、話してから決めて大丈夫。</span></p>
+
+        {/* 似顔絵：テープで留めた写真のように */}
+        <div className="relative mt-9">
+          <figure className="lp-reveal relative mx-auto w-[86%] rotate-[-2.5deg] rounded-[6px] bg-white p-2.5 pb-11 shadow-[0_18px_40px_-18px_rgb(60_40_20/0.45),0_2px_0_rgb(0_0_0/0.04)]" style={iv(0, "120ms")}>
+            <Tape className="-top-3 left-6 rotate-[-8deg]" />
+            <Tape className="-top-3 right-5 rotate-[7deg]" />
+            <div className="overflow-hidden rounded-[3px]">
+              {/* eslint-disable-next-line @next/next/no-img-element -- 先読み済みの静的画像（約27KB） */}
+              <img src="/lp/nishijima.v1.webp" alt="面談担当の西島" width={720} height={567} fetchPriority="high" className="lp-portrait block aspect-[720/567] w-full object-cover" />
+            </div>
+            <figcaption className={cn("absolute inset-x-0 bottom-2.5 text-center text-[19px] text-[#121212]", hand)}>面談担当の西島です</figcaption>
+          </figure>
+          <Sticker className="absolute -right-1 -top-7 rotate-[8deg]" />
+          <HandArrow className="absolute -left-0.5 bottom-0 h-12 w-14 rotate-[-12deg] text-[var(--hot)]" />
+        </div>
+
+        {/* 最短の空き：1 タップでその日時の予約画面へ */}
+        <div className="lp-reveal mt-9" style={iv(0, "80ms")}>
+          <div className="flex items-end justify-between gap-2">
+            <p className="text-[15px] font-black">いちばん早い空き</p>
+            <p className="flex items-center gap-1.5 text-[11px] font-bold text-[#1f8a4c]"><span className="lp3-live relative size-2 rounded-full bg-[#22c55e]" aria-hidden />受付中・30分</p>
+          </div>
+          <Suspense fallback={<QuickSlotsFallback />}>
+            <QuickSlots slots={slots} onPick={onPick} onMore={onCta} />
+          </Suspense>
+          <button type="button" onClick={onCta} className="mt-3 flex w-full items-center justify-center gap-1 py-2 text-[13px] font-bold underline decoration-[var(--hot)] decoration-2 underline-offset-[6px]">
+            ほかの日時を見る<ArrowRight className="size-4" aria-hidden />
+          </button>
+        </div>
       </section>
 
-      <section className="relative" aria-labelledby="lp-staff">
-        <div className="lp-reveal relative mx-5 overflow-hidden rounded-[2px] bg-[#f9f6ee]">
-          {/* eslint-disable-next-line @next/next/no-img-element -- 専用ページは軽さ優先で画像の変換サーバーを通さない（public/lp は 1 年キャッシュ） */}
-          <img src="/lp/nishijima.v1.webp" width={720} height={567} alt="面談担当・西島のイラスト" className="lp-portrait block h-auto w-full" fetchPriority="high" decoding="async" />
-          <span aria-hidden className={cn("absolute right-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold tracking-[0.16em] text-[var(--accent)]", en)}>ADVISOR</span>
+      {/* ===== 流れる帯 ===== */}
+      <div className="relative -rotate-[1.6deg] scale-[1.04] overflow-hidden border-y-2 border-[#121212] bg-[var(--accent)] py-3 text-white" aria-hidden data-anim>
+        <div className="lp-marquee" style={{ "--speed": "26s" } as React.CSSProperties}>
+          {[0, 1].map((k) => (
+            <span key={k} className="flex shrink-0 items-center gap-5 pr-5 text-[15px] font-black tracking-tight">
+              {["相談無料", "30分だけ", "スマホで参加", "転職しなくてもOK", "西島が直接お話しします"].map((t) => (
+                <span key={t} className="flex items-center gap-5 whitespace-nowrap">{t}<span className="text-[var(--hot2)]">✳</span></span>
+              ))}
+            </span>
+          ))}
         </div>
-        <div className="lp-reveal relative z-[1] mx-9 -mt-9 border border-[#e7e7ef] bg-white px-5 py-4 shadow-[0_18px_40px_-24px_rgb(10_30_80/0.45)]" style={iv(0, "120ms")}>
-          <p className={cn("text-[10px] font-bold uppercase tracking-[0.2em] text-[#8a8a96]", en)}>Career Advisor</p>
-          <h2 id="lp-staff" className="mt-1 flex items-baseline gap-3 text-[24px] font-bold tracking-[-0.02em]">西島<span className="text-[12px] font-medium tracking-normal text-[#555]">面談担当</span></h2>
-          <p className="mt-2 border-t border-[#eee] pt-2.5 text-[13px] leading-[1.75] text-[#333]">20代で不動産会社の役員に昇格。男性中心の業界で培った経験から、あなたの強みと適性を直接確認します。</p>
+      </div>
+
+      {/* ===== 30 秒タイプ診断 ===== */}
+      <section className="px-5 pb-14 pt-14" aria-labelledby="lp3-quiz">
+        <div className="lp-reveal">
+          <p className={cn("text-[22px] text-[var(--hot)]", hand)}>まずは気軽に</p>
+          <h2 id="lp3-quiz" className="mt-1 text-[clamp(26px,8vw,32px)] font-black leading-[1.3] tracking-[-0.03em]">30秒でわかる、<br />あなたのキャリアタイプ</h2>
+          <p className="mt-2 text-[13px] text-[#5a5a5a]">3つの質問に、タップで答えるだけ。</p>
+        </div>
+        <div className="lp-reveal mt-6" style={iv(0, "120ms")}><Quiz onCta={onCta} /></div>
+      </section>
+
+      {/* ===== 西島の紹介：名刺と手紙 ===== */}
+      <section className="relative bg-white px-5 pb-16 pt-14" aria-labelledby="lp3-advisor">
+        <p className={cn("lp-reveal text-[14px] text-[var(--accent)]", serif)}>Your career advisor</p>
+        <h2 id="lp3-advisor" className="lp-reveal mt-1 text-[clamp(26px,8vw,32px)] font-black leading-[1.3] tracking-[-0.03em]">話すのは、<br />この人です。</h2>
+        <div className="lp-reveal relative mt-8" style={iv(0, "100ms")}>
+          <div className="relative rounded-[16px] border-2 border-[#121212] bg-[#faf5ec] p-5 shadow-[6px_6px_0_var(--accent)]">
+            <div className="flex items-center gap-4">
+              <Avatar className="size-[68px]" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold tracking-[0.14em] text-[#6b6b6b]">CAREER ADVISOR</p>
+                <p className="mt-1 text-[28px] font-black leading-none tracking-tight">西島<span className="ml-2 text-[12px] font-semibold tracking-normal text-[#6b6b6b]">面談担当</span></p>
+              </div>
+            </div>
+            <ul className="mt-5 grid gap-2.5 border-t-2 border-dashed border-[#121212]/20 pt-4 text-[14px] font-semibold">
+              {["20代で、不動産会社の役員に昇格", "男性中心の業界で、成果を出してきた", "あなたの強みと適性を、直接確認します"].map((t) => (
+                <li key={t} className="flex items-start gap-2.5"><span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-white"><Check className="size-3" strokeWidth={3.5} aria-hidden /></span>{t}</li>
+              ))}
+            </ul>
+          </div>
+          {/* 手紙（付箋） */}
+          <div className="relative -mt-2 ml-auto w-[90%] rotate-[1.8deg] rounded-[4px] bg-[#fff3c4] p-5 pt-6 shadow-[0_14px_28px_-16px_rgb(80_60_0/0.5)]">
+            <Tape className="-top-3 left-1/2 -translate-x-1/2 rotate-[-3deg]" />
+            <p className={cn("text-[16.5px] leading-[1.85] text-[#2a2a2a]", hand)}>はじめまして、西島です。<br />あなたの頑張りが、ちゃんと報われる道を一緒に考えます。転職ありきの話はしません。</p>
+            <p className={cn("mt-1 text-right text-[18px]", hand)}>― 西島</p>
+          </div>
         </div>
       </section>
 
-      {/* 黒の帯：面談の条件（確かな事実だけ） */}
-      <section className="mt-10 bg-[#050102] px-5 py-8 text-white" aria-label="面談について">
-        <dl className="grid grid-cols-3 divide-x divide-white/15">
-          {[["¥0", "相談料"], ["30", "分・オンライン"], ["1:1", "西島が直接"]].map(([k, v], i) => (
-            <div key={k} className="lp-reveal px-2 text-center first:pl-0 last:pr-0" style={iv(0, `${i * 90}ms`)}>
-              <dt className="sr-only">{v}</dt>
-              <dd className={cn("text-[clamp(30px,10vw,40px)] font-bold leading-none tracking-[-0.04em]", en)}>{k}</dd>
-              <dd className="mt-2 text-[11px] text-white/70">{v}</dd>
+      {/* ===== 面談の様子（会話の例） ===== */}
+      <section className="px-5 pb-14 pt-14" aria-labelledby="lp3-chat">
+        <h2 id="lp3-chat" className="lp-reveal text-[clamp(24px,7.4vw,30px)] font-black leading-[1.35] tracking-[-0.03em]">面談では、<br />こんな話をします。</h2>
+        <p className="lp-reveal mt-2 text-[12px] text-[#6b6b6b]">やりとりの一例です</p>
+        <div className="mt-6 grid gap-3">
+          {CHAT.map((c, i) => (
+            <div key={i} className={cn("lp-reveal flex items-end gap-2", c.me && "justify-end")} style={iv(0, `${i * 160}ms`)}>
+              {!c.me ? <Avatar className="size-9" /> : null}
+              <p className={cn("max-w-[78%] rounded-[18px] px-4 py-3 text-[14px] leading-relaxed",
+                c.me ? "rounded-br-[4px] bg-[var(--accent)] font-semibold text-white" : "rounded-bl-[4px] border-2 border-[#121212] bg-white")}>{c.t}</p>
             </div>
           ))}
-        </dl>
+        </div>
       </section>
 
-      {/* 西島のことば */}
-      <section className="relative overflow-hidden px-5 pb-14 pt-14" aria-label="西島より">
-        <span aria-hidden className={cn("lp-parallax pointer-events-none absolute -left-2 -top-6 select-none text-[180px] font-bold leading-none text-[var(--soft)]", en)}>“</span>
-        <p className="lp-reveal relative text-[clamp(20px,6.2vw,25px)] font-bold leading-[1.6] tracking-[-0.01em]">
-          頑張っているのに報われない。<br />その原因は“努力の仕方”ではなく、<br /><span className="lp-mark px-0.5 text-white">“仕事の選び方”</span>かもしれません。
-        </p>
-        <p className="lp-reveal relative mt-5 text-[14px] leading-[1.9] text-[#555]" style={iv(0, "120ms")}>あなたの“やってきたこと”を整理して、次に何をすべきかを一緒に考えます。</p>
-        <p className="lp-reveal relative mt-5 text-right text-[13px] font-bold" style={iv(0, "200ms")}>— 面談担当　西島</p>
-      </section>
-
-      {/* こんな方に */}
-      <section className="bg-[var(--soft)] px-5 py-14" aria-labelledby="lp-concerns">
-        <p className={cn("text-[11px] font-bold uppercase tracking-[0.22em] text-[var(--accent)]", en)}>For you</p>
-        <h2 id="lp-concerns" className="lp-reveal mt-2 text-[clamp(25px,7.8vw,31px)] font-bold leading-[1.4] tracking-[-0.02em]">「今のままで<br />いいのかな」と<br />思っていませんか？</h2>
-        <ul className="mt-8 border-t border-[#d9d6f2]">
-          {CONCERNS.map((c, i) => (
-            <li key={c.t} className="lp-reveal grid grid-cols-[44px_1fr] gap-3 border-b border-[#d9d6f2] py-5" style={iv(0, `${i * 80}ms`)}>
-              <span className={cn("pt-0.5 text-[13px] font-bold text-[var(--accent)]", en)}>0{i + 1}</span>
-              <div>
-                <h3 className="text-[16px] font-bold leading-snug">{c.t}</h3>
-                <p className="mt-1.5 text-[13.5px] leading-[1.8] text-[#555]">{c.d}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* 持ち帰れるもの */}
-      <section className="px-5 py-14" aria-labelledby="lp-gains">
-        <p className={cn("text-[11px] font-bold uppercase tracking-[0.22em] text-[var(--accent)]", en)}>What you get</p>
-        <h2 id="lp-gains" className="lp-reveal mt-2 text-[clamp(25px,7.8vw,31px)] font-bold leading-[1.4] tracking-[-0.02em]">キャリア面談で<br />持ち帰れるもの</h2>
-        <ol className="mt-8 space-y-3">
-          {GAINS.map((g, i) => (
-            <li key={g.t} className="lp-reveal relative overflow-hidden rounded-[4px] border border-[#e7e7ef] bg-white p-5 pl-[72px]" style={iv(0, `${i * 90}ms`)}>
-              <span aria-hidden className={cn("absolute left-5 top-4 text-[34px] font-bold leading-none tracking-[-0.05em] text-[var(--accent)]", en)}>{i + 1}</span>
-              <h3 className="text-[16px] font-bold leading-snug">{g.t}</h3>
-              <p className="mt-1.5 text-[13.5px] leading-[1.8] text-[#555]">{g.d}</p>
+      {/* ===== 予約までの流れ ===== */}
+      <section className="bg-[#121212] px-5 pb-14 pt-14 text-white" aria-labelledby="lp3-flow">
+        <p className={cn("lp-reveal text-[22px] text-[var(--hot2)]", hand)}>かんたん3ステップ</p>
+        <h2 id="lp3-flow" className="lp-reveal mt-1 text-[clamp(26px,8vw,32px)] font-black leading-[1.3] tracking-[-0.03em]">予約は、1分で<br />終わります。</h2>
+        <ol className="mt-8 grid gap-3">
+          {[
+            { t: "このページで日時を選ぶ", d: "空いている時間をタップするだけ。" },
+            { t: "オンラインで30分話す", d: "スマホで参加できます（Google Meet）。" },
+            { t: "強みと道すじを持ち帰る", d: "その場で何かを決める必要はありません。" },
+          ].map((s, i) => (
+            <li key={s.t} className="lp-reveal flex items-center gap-4 rounded-2xl bg-white/[0.06] p-4" style={iv(0, `${i * 110}ms`)}>
+              <span className={cn("grid size-12 shrink-0 place-items-center rounded-full border-2 border-[var(--hot2)] text-[24px] text-[var(--hot2)]", serif)}>{i + 1}</span>
+              <div><p className="text-[15.5px] font-bold">{s.t}</p><p className="mt-0.5 text-[12.5px] text-white/65">{s.d}</p></div>
             </li>
           ))}
         </ol>
       </section>
 
-      {/* 流れ */}
-      <section className="bg-[var(--soft)] px-5 py-14" aria-labelledby="lp-steps">
-        <p className={cn("text-[11px] font-bold uppercase tracking-[0.22em] text-[var(--accent)]", en)}>Flow</p>
-        <h2 id="lp-steps" className="lp-reveal mt-2 text-[clamp(25px,7.8vw,31px)] font-bold leading-[1.4] tracking-[-0.02em]">面談までの流れ</h2>
-        <ol className="relative mt-8 ml-[7px] border-l-2 border-[#cfd9ff]">
-          {STEPS.map((s, i) => (
-            <li key={s.t} className="lp-reveal relative pb-7 pl-7 last:pb-0" style={iv(0, `${i * 110}ms`)}>
-              <span aria-hidden className="absolute -left-[9px] top-1 size-4 rounded-full border-[3px] border-[var(--soft)] bg-[var(--accent)]" />
-              <p className={cn("text-[11px] font-bold tracking-[0.18em] text-[#7a7a86]", en)}>STEP {i + 1}</p>
-              <h3 className="mt-1 text-[16px] font-bold">{s.t}</h3>
-              <p className="mt-1 text-[13.5px] leading-[1.8] text-[#555]">{s.d}</p>
-            </li>
+      {/* ===== よくある質問 ===== */}
+      <section className="px-5 pb-14 pt-14" aria-labelledby="lp3-faq">
+        <h2 id="lp3-faq" className="lp-reveal text-[clamp(24px,7.4vw,30px)] font-black tracking-[-0.03em]">気になること</h2>
+        <div className="lp-reveal mt-5 divide-y-2 divide-[#121212]/10 border-y-2 border-[#121212]">
+          {FAQ.map((f) => (
+            <details key={f.q} className="group">
+              <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-3 py-3 text-[15px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] [&::-webkit-details-marker]:hidden">
+                <span><span className="mr-2 text-[var(--accent)]">Q.</span>{f.q}</span>
+                <ChevronDown className="size-5 shrink-0 transition-transform duration-300 group-open:rotate-180" aria-hidden />
+              </summary>
+              <p className="pb-4 pl-7 text-[14px] leading-relaxed text-[#3d3d3d]">{f.a}</p>
+            </details>
           ))}
-        </ol>
+        </div>
       </section>
 
-      {/* 締め：青の面に多面体 */}
-      <section data-anim className="relative overflow-hidden bg-[var(--accent)] px-5 pb-10 pt-14 text-white" aria-labelledby="lp-last">
-        <Facets className="absolute -right-24 -top-2 w-[300px] opacity-25 mix-blend-screen" />
-        <p className={cn("relative text-[11px] font-bold uppercase tracking-[0.22em] text-white/75", en)}>Free career session</p>
-        <h2 id="lp-last" className="lp-reveal relative mt-2 text-[clamp(28px,8.8vw,36px)] font-bold leading-[1.35] tracking-[-0.03em]">まずは30分、<br />話してみませんか。</h2>
-        <p className="lp-reveal relative mt-3 text-[14px] leading-[1.8] text-white/85" style={iv(0, "100ms")}>ご相談は無料です。お話を聞くだけでも大丈夫です。</p>
-        <button type="button" onClick={onCta} className={cn(ctaBase, "lp-reveal relative mt-7 bg-white text-[var(--accent)] focus-visible:ring-white focus-visible:ring-offset-[var(--accent)]")} style={iv(0, "180ms")}>
-          {ADVISOR_CTA}<ArrowRight className="size-5 shrink-0" aria-hidden />
-        </button>
+      {/* ===== 最後の後押し：青の多面体と、もう一度空き日時 ===== */}
+      <section className="relative overflow-hidden bg-[var(--accent)] px-5 pb-12 pt-14 text-white" aria-labelledby="lp3-last">
+        <svg aria-hidden viewBox="0 0 540 700" className="lp-reveal pointer-events-none absolute -right-32 -top-10 h-[520px] opacity-35" preserveAspectRatio="xMidYMin meet">
+          {FACETS.map(([p, c], i) => <polygon key={i} points={p} fill={c} className="lp-facet" style={iv(i)} />)}
+        </svg>
+        <div className="relative">
+          <p className={cn("lp-reveal text-[24px] text-[var(--hot2)]", hand)}>お待ちしています！</p>
+          <h2 id="lp3-last" className="lp-reveal mt-1 text-[clamp(30px,9.4vw,40px)] font-black leading-[1.22] tracking-[-0.04em]">まずは30分、<br />話してみませんか。</h2>
+          <p className="lp-reveal mt-3 text-[13.5px] leading-relaxed text-white/85">相談は無料です。話を聞くだけでも大丈夫です。</p>
+          <div className="lp-reveal mt-6">
+            <Suspense fallback={<QuickSlotsFallback dark />}>
+              <QuickSlots slots={slots} onPick={onPick} onMore={onCta} tone="dark" />
+            </Suspense>
+          </div>
+          <button type="button" onClick={onCta} className="lp-cta-fx lp-reveal mt-4 flex h-[60px] w-full items-center justify-between rounded-xl border-2 border-[#121212] bg-white px-5 text-[16px] font-bold text-[#121212] shadow-[4px_4px_0_#121212] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--accent)]">
+            {ADVISOR_CTA}<ArrowRight className="size-5" aria-hidden />
+          </button>
+        </div>
       </section>
-      <p aria-hidden className={cn("select-none overflow-hidden whitespace-nowrap px-3 pt-6 text-[clamp(64px,22vw,96px)] font-bold leading-[0.8] tracking-[-0.06em] text-[#f1f1f4]", en)}>IEGAO</p>
     </div>
   );
 }

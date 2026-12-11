@@ -7,7 +7,7 @@ import { PREFERRED_TIME_LABEL } from "@/lib/dm-email";
 import { bookSlot, markOpened, submitReply } from "./actions";
 import { preload } from "react-dom";
 import "./lp-motion.css";
-import { AdvisorLp, ADVISOR_CTA } from "./lp-advisor";
+import { AdvisorLp, ADVISOR_CTA, FirstSlotLabel } from "./lp-advisor";
 
 /**
  * スマホ専用の専用ページ（2026-12-03 社長指示 P2-DM-16）。
@@ -39,8 +39,8 @@ const NOTE = "※年収アップを保証するものではありません。";
  */
 const THEME: Record<LpVariant, React.CSSProperties> = {
   1: { "--bg": "#f3f0e8", "--fg": "#141414", "--muted": "#5c5a54", "--accent": "#e2390f", "--accent-fg": "#ffffff", "--soft": "#e8e4d8", "--line": "#d5d0c2", "--sheet": "#faf8f3", "--head": "'LP Serif', 'Hiragino Mincho ProN', 'Yu Mincho', serif" } as React.CSSProperties,
-  // ③ 西島のイラスト入り（2026-12-11）：白×青、ラベンダーの区切り（デザイン案 B）
-  3: { "--bg": "#ffffff", "--fg": "#0a0a0a", "--muted": "#5a5a66", "--accent": "#0064ff", "--accent-fg": "#ffffff", "--soft": "#f2f0ff", "--line": "#e7e7ef", "--sheet": "#ffffff", "--head": "'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', sans-serif" } as React.CSSProperties,
+  // ③ 西島のイラスト入り（2026-12-11）：生成りの紙×青、手書きの朱（デザイン案 B の似顔絵）
+  3: { "--bg": "#faf5ec", "--fg": "#121212", "--muted": "#5a5a5a", "--accent": "#0064ff", "--accent-fg": "#ffffff", "--soft": "#f1ece2", "--line": "#e4ddd0", "--sheet": "#ffffff", "--hot": "#ff5a2c", "--hot2": "#ffd84d", "--head": "'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', sans-serif" } as React.CSSProperties,
   2: { "--bg": "#0c0c0b", "--fg": "#f4f4ef", "--muted": "#9d9d95", "--accent": "#d4ff3a", "--accent-fg": "#0c0c0b", "--soft": "#1a1a18", "--line": "#2b2b28", "--sheet": "#151513", "--head": "'LP Sans', 'Hiragino Sans', 'Noto Sans JP', sans-serif" } as React.CSSProperties,
 };
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
@@ -213,7 +213,9 @@ function Staff({ v }: { v: LpVariant }) {
 function SlotPicker({ slots, slot, setSlot }: { slots: Promise<Day[]>; slot: string | null; setSlot: (s: string | null) => void }) {
   const days = use(slots);
   const firstDay = days.find((d) => d.slots.some((s) => s.ok))?.date ?? days[0]?.date ?? null;
-  const [day, setDay] = useState<string | null>(firstDay);
+  // 先に選んだ時間（ページ内の「いちばん早い空き」から来たとき）があれば、その日を開く
+  const pickedDay = slot ? days.find((d) => d.slots.some((s) => s.at === slot))?.date ?? null : null;
+  const [day, setDay] = useState<string | null>(pickedDay ?? firstDay);
   const daySlots = days.find((d) => d.date === day)?.slots ?? [];
   if (days.length === 0) return <p className="rounded-md bg-[var(--soft)] p-3 text-sm text-[var(--muted)]">ただいまご予約いただける日時がありません。下の「日時を決めずに相談したい」からお申し込みください。</p>;
   return (
@@ -390,7 +392,7 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
             <button type="button" className="mt-5 text-xs underline" onClick={() => { setDone(null); setSheet(true); }}>日時を変更する</button>
           </section>
         ) : v === 3 ? (
-          <AdvisorLp honor={honor} onCta={() => setSheet(true)} />
+          <AdvisorLp honor={honor} slots={slots} onCta={() => setSheet(true)} onPick={(at) => { setSlot(at); setError(null); setSheet(true); }} />
         ) : v === 1 ? (
           <>
             {/* LP① 特別オファー型：方眼紙に右上がりの線、回るバッジ、跳ね続ける「まだ上がる」 */}
@@ -499,11 +501,22 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
 
       {/* 画面下に固定した申し込みボタン（いつでも押せる） */}
       {showCta && !sheet ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[color:var(--line)]! bg-[var(--bg)] px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5">
+        <div className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-[color:var(--line)]! px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5", v === 3 ? "bg-[#faf5ec]/90 backdrop-blur-md" : "bg-[var(--bg)]")}>
           <div className="mx-auto max-w-[480px]">
-            <button type="button" onClick={() => setSheet(true)} className={cn(ctaClass, "lp-cta-fx")} data-testid="lp-cta">
-              {v === 3 ? ADVISOR_CTA : CTA_LABEL}<ArrowRight className="size-5 shrink-0" aria-hidden />
-            </button>
+            {v === 3 ? (
+              <button type="button" onClick={() => setSheet(true)} data-testid="lp-cta" aria-label={ADVISOR_CTA}
+                className="lp-cta-fx flex h-[60px] w-full items-center justify-between gap-2 rounded-xl border-2 border-[#121212] bg-[var(--accent)] pl-4 pr-3 text-left text-white shadow-[3px_3px_0_#121212] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fg)] focus-visible:ring-offset-2">
+                <span className="min-w-0">
+                  <span className="block text-[clamp(14.5px,4.3vw,16px)] font-bold leading-tight">無料キャリア面談を予約</span>
+                  <span className="mt-0.5 block truncate text-[11px] font-semibold text-white/80 tabular-nums"><Suspense fallback="30分・オンライン"><FirstSlotLabel slots={slots} /></Suspense></span>
+                </span>
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-[var(--accent)]"><ArrowRight className="size-5" aria-hidden /></span>
+              </button>
+            ) : (
+              <button type="button" onClick={() => setSheet(true)} className={cn(ctaClass, "lp-cta-fx")} data-testid="lp-cta">
+                {CTA_LABEL}<ArrowRight className="size-5 shrink-0" aria-hidden />
+              </button>
+            )}
           </div>
         </div>
       ) : null}
