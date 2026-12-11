@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { MessageSquareReply, Plus } from "lucide-react";
 import { requireUser } from "@/server/auth/session";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { PageBody, PageHeader } from "@/components/layout/page";
@@ -60,7 +60,7 @@ export default async function DmPage() {
       <PageHeader
         title="DM配信（メール・SMS）"
         description="まずメールかSMSで案内し、反応した人にだけ電話します"
-        actions={<Link href="/dm/new" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-white hover:bg-primary/90"><Plus className="size-4" /> 新しい配信</Link>}
+        actions={<div className="flex flex-wrap gap-2"><Link href="/dm/new?followup=1" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-white px-3.5 text-sm font-medium text-primary hover:bg-slate-50"><MessageSquareReply className="size-4" /> 反応した人に追いかけSMS</Link><Link href="/dm/new" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-white hover:bg-primary/90"><Plus className="size-4" /> 新しい配信</Link></div>}
       />
       <PageBody className="space-y-4">
         <ol className="grid grid-cols-1 gap-2 text-sm md:grid-cols-4">
