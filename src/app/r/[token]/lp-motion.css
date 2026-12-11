@@ -175,3 +175,15 @@
   .lp3-live::after, .lp3-swap, .lp-line.lp3-open > span { animation: none !important; }
   .lp-motion .lp-reveal .lp3-chip { opacity: 1; transform: none; }
 }
+/* LP③ ファーストビュー：青地の細かい網点、最初に見える要素はぽんと出す */
+.lp3-dots { background-image: radial-gradient(rgb(255 255 255 / 0.9) 1px, transparent 1.4px); background-size: 14px 14px; mask-image: linear-gradient(to bottom, #000, transparent 75%); }
+.lp3-pop { animation: lp3-pop 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) both; animation-delay: var(--d, 150ms); }
+@keyframes lp3-pop { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
+figure.lp3-pop { animation-name: lp3-pop-tilt; }
+@keyframes lp3-pop-tilt { from { opacity: 0; transform: translateY(14px) rotate(-8deg) scale(0.9); } to { transform: rotate(-3deg); } }
+/* 画面下の予約ボタン：ときどき軽く弾んで目に入る */
+.lp3-cta { animation: lp3-nudge 4.5s ease-in-out 2.5s infinite; }
+@keyframes lp3-nudge { 0%, 88%, 100% { transform: none; } 92% { transform: translateY(-3px); } 96% { transform: translateY(1px); } }
+/* 最初の画面の空き日時は、スクロールを待たずに出す */
+.lp3-pop .lp3-chip { animation: lp3-pop 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both; animation-delay: calc(var(--i, 0) * 90ms + 450ms); }
+@media (prefers-reduced-motion: reduce) { .lp3-pop, .lp3-cta, .lp3-pop .lp3-chip { animation: none !important; } figure.lp3-pop { transform: rotate(-3deg); } }

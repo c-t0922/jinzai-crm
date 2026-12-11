@@ -40,7 +40,7 @@ const NOTE = "※年収アップを保証するものではありません。";
 const THEME: Record<LpVariant, React.CSSProperties> = {
   1: { "--bg": "#f3f0e8", "--fg": "#141414", "--muted": "#5c5a54", "--accent": "#e2390f", "--accent-fg": "#ffffff", "--soft": "#e8e4d8", "--line": "#d5d0c2", "--sheet": "#faf8f3", "--head": "'LP Serif', 'Hiragino Mincho ProN', 'Yu Mincho', serif" } as React.CSSProperties,
   // ③ 西島のイラスト入り（2026-12-11）：生成りの紙×青、手書きの朱（デザイン案 B の似顔絵）
-  3: { "--bg": "#faf5ec", "--fg": "#121212", "--muted": "#5a5a5a", "--accent": "#0064ff", "--accent-fg": "#ffffff", "--soft": "#f1ece2", "--line": "#e4ddd0", "--sheet": "#ffffff", "--hot": "#ff5a2c", "--hot2": "#ffd84d", "--head": "'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', sans-serif" } as React.CSSProperties,
+  3: { "--bg": "#faf5ec", "--fg": "#121212", "--muted": "#5a5a5a", "--accent": "#0064ff", "--accent-fg": "#ffffff", "--soft": "#f1ece2", "--line": "#e4ddd0", "--sheet": "#ffffff", "--hot": "#ff5a2c", "--hot2": "#ffe14d", "--blue": "#0a45ff", "--head": "'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', sans-serif" } as React.CSSProperties,
   2: { "--bg": "#0c0c0b", "--fg": "#f4f4ef", "--muted": "#9d9d95", "--accent": "#d4ff3a", "--accent-fg": "#0c0c0b", "--soft": "#1a1a18", "--line": "#2b2b28", "--sheet": "#151513", "--head": "'LP Sans', 'Hiragino Sans', 'Noto Sans JP', sans-serif" } as React.CSSProperties,
 };
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
@@ -350,10 +350,10 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
             {demo ? "見本ページです（予約・反応は記録されません）" : "テスト送信の確認用ページです（予約・反応は記録されません）"}
           </p>
         ) : null}
-        <div className="mx-5 flex items-center justify-between gap-2 border-b border-[color:var(--line)]! py-2.5 text-[11px] font-semibold tracking-wide text-[var(--muted)]">
+        {v === 3 && mode === "reply" && !done ? null : <div className="mx-5 flex items-center justify-between gap-2 border-b border-[color:var(--line)]! py-2.5 text-[11px] font-semibold tracking-wide text-[var(--muted)]">
           <span className="truncate">{view.senderName}</span>
           <span className="shrink-0 text-[var(--fg)]" data-testid="lp-name">{honor ? `${honor}専用` : "あなた専用"}</span>
-        </div>
+        </div>}
 
         {mode === "stop" && !done ? (
           <section className="px-5 py-10">
@@ -392,7 +392,7 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
             <button type="button" className="mt-5 text-xs underline" onClick={() => { setDone(null); setSheet(true); }}>日時を変更する</button>
           </section>
         ) : v === 3 ? (
-          <AdvisorLp honor={honor} slots={slots} onCta={() => setSheet(true)} onPick={(at) => { setSlot(at); setError(null); setSheet(true); }} />
+          <AdvisorLp honor={honor} senderName={view.senderName} slots={slots} onCta={() => setSheet(true)} onPick={(at) => { setSlot(at); setError(null); setSheet(true); }} />
         ) : v === 1 ? (
           <>
             {/* LP① 特別オファー型：方眼紙に右上がりの線、回るバッジ、跳ね続ける「まだ上がる」 */}
@@ -501,16 +501,16 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
 
       {/* 画面下に固定した申し込みボタン（いつでも押せる） */}
       {showCta && !sheet ? (
-        <div className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-[color:var(--line)]! px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5", v === 3 ? "bg-[#faf5ec]/90 backdrop-blur-md" : "bg-[var(--bg)]")}>
+        <div className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-[color:var(--line)]! px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5", v === 3 ? "border-[color:#121212]! bg-[#121212]" : "bg-[var(--bg)]")}>
           <div className="mx-auto max-w-[480px]">
             {v === 3 ? (
               <button type="button" onClick={() => setSheet(true)} data-testid="lp-cta" aria-label={ADVISOR_CTA}
-                className="lp-cta-fx flex h-[60px] w-full items-center justify-between gap-2 rounded-xl border-2 border-[#121212] bg-[var(--accent)] pl-4 pr-3 text-left text-white shadow-[3px_3px_0_#121212] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fg)] focus-visible:ring-offset-2">
+                className="lp-cta-fx lp3-cta flex h-[62px] w-full items-center justify-between gap-2 rounded-xl bg-[var(--hot2)] pl-4 pr-2.5 text-left text-[#121212] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#121212]">
                 <span className="min-w-0">
-                  <span className="block text-[clamp(14.5px,4.3vw,16px)] font-bold leading-tight">無料キャリア面談を予約</span>
-                  <span className="mt-0.5 block truncate text-[11px] font-semibold text-white/80 tabular-nums"><Suspense fallback="30分・オンライン"><FirstSlotLabel slots={slots} /></Suspense></span>
+                  <span className="block text-[clamp(15px,4.5vw,17px)] font-black leading-tight">無料キャリア面談を予約する</span>
+                  <span className="mt-0.5 block truncate text-[11.5px] font-bold text-[#121212]/70 tabular-nums"><Suspense fallback="30分・オンライン"><FirstSlotLabel slots={slots} /></Suspense></span>
                 </span>
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-[var(--accent)]"><ArrowRight className="size-5" aria-hidden /></span>
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#121212] text-[var(--hot2)]"><ArrowRight className="size-5" aria-hidden /></span>
               </button>
             ) : (
               <button type="button" onClick={() => setSheet(true)} className={cn(ctaClass, "lp-cta-fx")} data-testid="lp-cta">
