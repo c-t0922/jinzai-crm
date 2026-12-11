@@ -91,7 +91,7 @@ export function DmFollowupBuilder({ smsSenderOk, smsDailyLimit, senderName, orig
             </div>
             <SmsTemplatePicker templates={smsTemplates} selectedId={tpl.startsWith("saved:") ? tpl.slice(6) : null} manageHref="/dm#sms-templates"
               onPick={(t) => { setTpl(`saved:${t.id}`); setBody(t.body); }} />
-            <Field label="本文" htmlFor="fu-body" hint={`${PLACEHOLDER_LAST_NAME} は相手の姓に置き換わります。専用ページ（日時の予約）へのリンク・「停止と返信」・送信者名は自動で末尾に付きます。`}>
+            <Field label="本文" htmlFor="fu-body" hint={`${PLACEHOLDER_LAST_NAME} は相手の姓に置き換わります。専用ページ（面談担当・西島の紹介と日時の予約）へのリンク・「停止と返信」・送信者名は自動で末尾に付きます。`}>
               <Textarea id="fu-body" rows={5} required value={body} onChange={(e) => setBody(e.target.value)} />
             </Field>
             {nameOk ? null : <p role="alert" className="text-xs text-rose-600">宛名 {PLACEHOLDER_LAST_NAME} を本文に入れてください（相手の姓に置き換わります）。</p>}
