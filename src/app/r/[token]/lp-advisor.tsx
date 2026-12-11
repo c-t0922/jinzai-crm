@@ -19,6 +19,27 @@ import type { Day } from "./lp-mobile";
  */
 export const ADVISOR_CTA = "無料キャリア面談を予約する";
 
+/**
+ * LP③ の配色（2026-12-11 社長「派手すぎる → 落ち着いた安心感のある色に。大幅に変えてよい」）。
+ * dk＝最初の画面・流れ・最後の面、dk2＝流れる帯・画面下の固定ボタンの帯、on-dk＝その上の文字、hl＝見出しの強調、cta＝予約ボタン。
+ */
+const rgba = (hex: string, a: number) => { const n = parseInt(hex.slice(1), 16); return `rgb(${n >> 16} ${(n >> 8) & 255} ${n & 255} / ${a})`; };
+function palette(p: { dk: string; dk2: string; onDk: string; hl: string; hlBg: string; hlBgFg: string; hlOnDk: string; band: string; ctaBg: string; ctaFg: string; accent: string; hot: string; calm: string; paper: string; tint: string; dot: string }) {
+  return {
+    "--dk": p.dk, "--dk2": p.dk2, "--on-dk": p.onDk, "--on-dk-85": rgba(p.onDk, 0.88), "--on-dk-75": rgba(p.onDk, 0.78), "--on-dk-65": rgba(p.onDk, 0.68),
+    "--on-dk-50": rgba(p.onDk, 0.5), "--on-dk-06": rgba(p.onDk, 0.07), "--hl": p.hl, "--hl-bg": p.hlBg, "--hl-bg-fg": p.hlBgFg, "--hl-on-dk": p.hlOnDk,
+    "--band-fg": p.band, "--cta-bg": p.ctaBg, "--cta-fg": p.ctaFg, "--accent": p.accent, "--hot": p.hot, "--calm": p.calm, "--paper": p.paper, "--bg": p.paper,
+    "--tint": p.tint, "--dot": p.dot,
+  } as React.CSSProperties;
+}
+export const LP3_PALETTES = {
+  forest: palette({ dk: "#26463c", dk2: "#1c372f", onDk: "#f7f3ea", hl: "#e8d3a6", hlBg: "#e8d3a6", hlBgFg: "#1f2b26", hlOnDk: "#e8d3a6", band: "#e8d3a6", ctaBg: "#e8d3a6", ctaFg: "#1f2b26", accent: "#2f6b57", hot: "#c4835f", calm: "#edf1ec", paper: "#f8f5ef", tint: "#e8f0eb", dot: "#ffffff" }),
+  slate: palette({ dk: "#3a4b5c", dk2: "#2c3a48", onDk: "#f5f6f8", hl: "#e6d3ad", hlBg: "#e6d3ad", hlBgFg: "#23303c", hlOnDk: "#e6d3ad", band: "#e6d3ad", ctaBg: "#e6d3ad", ctaFg: "#23303c", accent: "#3f6187", hot: "#c08a6a", calm: "#eef1f4", paper: "#f7f6f3", tint: "#e9eff5", dot: "#ffffff" }),
+  linen: palette({ dk: "#efe9df", dk2: "#3d4b44", onDk: "#25312b", hl: "#2f6b57", hlBg: "#dfe9e1", hlBgFg: "#25312b", hlOnDk: "#2f6b57", band: "#efe9df", ctaBg: "#2f6b57", ctaFg: "#ffffff", accent: "#2f6b57", hot: "#c4835f", calm: "#f6f2ea", paper: "#fbf9f5", tint: "#e8f0eb", dot: "#25312b" }),
+};
+export const LP3_PALETTE = LP3_PALETTES.linen;
+
+
 const iv = (i: number, d?: string) => ({ "--i": i, ...(d ? { "--d": d } : {}) }) as React.CSSProperties;
 /** 手書きの書体（scripts/lp-font-subset.py で使う字だけにした Klee One） */
 const hand = "[font-family:'LP_Hand','Klee_One',cursive]";
@@ -87,7 +108,7 @@ function QuickSlots({ slots, onPick, onMore, tone = "light" }: { slots: Promise<
   const dark = tone === "dark";
   if (list.length === 0) {
     return (
-      <button type="button" onClick={onMore} className={cn("mt-3 w-full rounded-xl border-2 border-dashed px-4 py-3 text-left text-[13px] font-semibold", dark ? "border-[color:var(--white-50)] text-[var(--white)]" : "border-[color:var(--ink-25)]")}>
+      <button type="button" onClick={onMore} className={cn("mt-3 w-full rounded-xl border-2 border-dashed px-4 py-3 text-left text-[13px] font-semibold", dark ? "border-[color:var(--on-dk-50)] text-[var(--on-dk)]" : "border-[color:var(--ink-25)]")}>
         電話で相談する（空きを調整中）
       </button>
     );
@@ -99,7 +120,7 @@ function QuickSlots({ slots, onPick, onMore, tone = "light" }: { slots: Promise<
         return (
           <button key={at} type="button" onClick={() => onPick(at)} style={iv(i)}
             className={cn("lp3-chip group flex min-h-[74px] flex-col items-center justify-center rounded-xl border-2 px-1 py-2 tabular-nums motion-safe:transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-              dark ? "border-[color:var(--ink)] bg-[var(--white)] text-[var(--ink)] shadow-[0_4px_14px_-8px_var(--shade-2)] focus-visible:ring-[var(--white)] focus-visible:ring-offset-[var(--blue)]" : "border-[color:var(--ink)] bg-[var(--white)] shadow-[0_4px_14px_-8px_var(--shade-2)] focus-visible:ring-[var(--accent)]")}>
+              dark ? "border-[color:var(--ink)] bg-[var(--white)] text-[var(--ink)] shadow-[0_4px_14px_-8px_var(--shade-2)] focus-visible:ring-[var(--white)] focus-visible:ring-offset-[var(--dk)]" : "border-[color:var(--ink)] bg-[var(--white)] shadow-[0_4px_14px_-8px_var(--shade-2)] focus-visible:ring-[var(--accent)]")}>
             <span className="text-[11px] font-semibold text-[var(--mute)]">{p.md}（{p.w}）</span>
             <span className="text-[20px] font-black leading-tight tracking-tight">{p.t}</span>
             <span className="mt-0.5 whitespace-nowrap text-[10.5px] font-bold text-[var(--accent)]">予約する</span>
@@ -162,7 +183,7 @@ function Quiz({ onCta }: { onCta: () => void }) {
           <div className="mt-4 grid gap-2" role="group" aria-label={QUIZ[step].q}>
             {QUIZ[step].a.map((a) => (
               <button key={a.t} type="button" onClick={() => setAns((x) => [...x, a.k])}
-                className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-[color:var(--ink-15)] bg-[var(--paper)] px-4 py-3 text-left text-[14px] font-semibold leading-snug motion-safe:transition disabled:opacity-50 active:scale-[0.98] active:bg-[var(--accent)] active:text-[var(--white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
+                className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-[color:var(--ink-15)] bg-[var(--paper)] px-4 py-3 text-left text-[14px] font-semibold leading-snug motion-safe:transition disabled:opacity-50 active:scale-[0.98] active:bg-[var(--accent)] active:text-[var(--on-dk)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
                 {a.t}<ArrowRight className="size-4 shrink-0 opacity-40" aria-hidden />
               </button>
             ))}
@@ -180,7 +201,7 @@ function Quiz({ onCta }: { onCta: () => void }) {
             <p className="text-[12px] font-bold text-[var(--accent)]">西島との面談では</p>
             <p className="mt-1 text-[13.5px] leading-relaxed text-[var(--body)]">{r.talk}</p>
           </div>
-          <button type="button" onClick={onCta} className="lp-cta-fx mt-4 flex h-14 w-full items-center justify-between rounded-xl bg-[var(--accent)] px-5 text-[15px] font-bold text-[var(--white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2">
+          <button type="button" onClick={onCta} className="lp-cta-fx mt-4 flex h-14 w-full items-center justify-between rounded-xl bg-[var(--accent)] px-5 text-[15px] font-bold text-[var(--on-dk)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2">
             この話を西島に聞いてみる<ArrowRight className="size-5" aria-hidden />
           </button>
           <button type="button" onClick={() => setAns([])} className="mt-3 flex w-full items-center justify-center gap-1.5 text-[12px] text-[var(--mute)] underline-offset-4 hover:underline">
@@ -217,18 +238,18 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
     <div className="lp3 bg-[var(--paper)] text-[var(--ink)]">
       {/* ===== ファーストビュー（2026-12-11 社長「色が地味」「TOPで離脱しないように」）=====
           鮮やかな青に、見出し・西島の似顔絵・本物の空き日時まで 1 画面（390×844 で固定ボタンの上）に収める */}
-      <section className="relative overflow-hidden bg-[var(--blue)] px-5 pb-6 pt-3 text-[var(--white)]" aria-labelledby="lp-title">
+      <section className="relative overflow-hidden bg-[var(--dk)] px-5 pb-6 pt-3 text-[var(--on-dk)]" aria-labelledby="lp-title">
         <div aria-hidden className="lp3-dots pointer-events-none absolute inset-0 opacity-[0.07]" />
         <div className="relative flex items-center justify-between gap-2 text-[11px] font-semibold">
-          <span className="truncate text-[var(--white-75)]">{senderName}</span>
-          <span className="shrink-0 rounded-full bg-[var(--hot2)] px-2.5 py-1 font-bold text-[var(--ink)]" data-testid="lp-name">{honor ? `${honor}専用` : "あなた専用"}</span>
+          <span className="truncate text-[var(--on-dk-75)]">{senderName}</span>
+          <span className="shrink-0 rounded-full bg-[var(--hl-bg)] px-2.5 py-1 font-bold text-[var(--hl-bg-fg)]" data-testid="lp-name">{honor ? `${honor}専用` : "あなた専用"}</span>
         </div>
         <p className="lp-line relative mt-4 text-[12px] font-bold">
-          <span style={iv(0)}><span className="mr-2 inline-block rounded-[4px] bg-[var(--white)] px-2 py-0.5 text-[var(--blue)]">無料キャリア面談</span>30分・オンライン</span>
+          <span style={iv(0)}><span className="mr-2 inline-block rounded-[4px] bg-[var(--white)] px-2 py-0.5 text-[var(--accent)]">無料キャリア面談</span>30分・オンライン</span>
         </p>
         <h1 id="lp-title" aria-label="その頑張り、年収に変えませんか。" className="relative mt-3 text-[clamp(34px,11vw,48px)] font-black leading-[1.12] tracking-[-0.04em]">
           <span className="lp-line"><span style={iv(1)}>その頑張り、</span></span>
-          <span className="lp-line lp3-open"><span style={iv(2)}><span className="relative inline-block px-1 text-[var(--hot2)]">年収<HandCircle className="-left-2 -top-1.5 h-[calc(100%+12px)] w-[calc(100%+16px)] text-[var(--hot)]" /></span>に</span></span>
+          <span className="lp-line lp3-open"><span style={iv(2)}><span className="relative inline-block px-1 text-[var(--hl)]">年収<HandCircle className="-left-2 -top-1.5 h-[calc(100%+12px)] w-[calc(100%+16px)] text-[var(--hot)]" /></span>に</span></span>
           <span className="lp-line"><span style={iv(3)}>変えませんか。</span></span>
         </h1>
 
@@ -247,7 +268,7 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
           </div>
           <ul className="grid gap-2 text-[clamp(12.5px,3.6vw,14px)] font-bold leading-tight">
             {["相談は無料", "30分だけ", "転職しなくてもOK"].map((t, i) => (
-              <li key={t} className="lp-line"><span style={iv(4 + i)}><span className="flex items-center gap-1.5"><span className="grid size-[18px] shrink-0 place-items-center rounded-full bg-[var(--hot2)] text-[var(--ink)]"><Check className="size-3" strokeWidth={3.5} aria-hidden /></span>{t}</span></span></li>
+              <li key={t} className="lp-line"><span style={iv(4 + i)}><span className="flex items-center gap-1.5"><span className="grid size-[18px] shrink-0 place-items-center rounded-full bg-[var(--hl-bg)] text-[var(--hl-bg-fg)]"><Check className="size-3" strokeWidth={3.5} aria-hidden /></span>{t}</span></span></li>
             ))}
           </ul>
         </div>
@@ -261,14 +282,14 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
           <Suspense fallback={<QuickSlotsFallback />}>
             <QuickSlots slots={slots} onPick={onPick} onMore={onCta} />
           </Suspense>
-          <button type="button" onClick={onCta} className="mt-2 flex w-full items-center justify-center gap-1 py-1.5 text-[12.5px] font-bold text-[var(--blue)]">
+          <button type="button" onClick={onCta} className="mt-2 flex w-full items-center justify-center gap-1 py-1.5 text-[12.5px] font-bold text-[var(--accent)]">
             ほかの日時を見る<ArrowRight className="size-4" aria-hidden />
           </button>
         </div>
       </section>
 
       {/* ===== 流れる帯 ===== */}
-      <div className="relative overflow-hidden bg-[var(--navy2)] py-3 text-[var(--hot2)]" aria-hidden data-anim>
+      <div className="relative overflow-hidden bg-[var(--dk2)] py-3 text-[var(--band-fg)]" aria-hidden data-anim>
         <div className="lp-marquee" style={{ "--speed": "26s" } as React.CSSProperties}>
           {[0, 1].map((k) => (
             <span key={k} className="flex shrink-0 items-center gap-5 pr-5 text-[15px] font-black tracking-tight">
@@ -303,7 +324,7 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
             </div>
             <ul className="mt-5 grid gap-2.5 border-t-2 border-dashed border-[color:var(--ink-20)] pt-4 text-[14px] font-semibold">
               {["20代で、不動産会社の役員に昇格", "男性中心の業界で、成果を出してきた", "あなたの強みと適性を、直接確認します"].map((t) => (
-                <li key={t} className="flex items-start gap-2.5"><span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-[var(--white)]"><Check className="size-3" strokeWidth={3.5} aria-hidden /></span>{t}</li>
+                <li key={t} className="flex items-start gap-2.5"><span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-[var(--on-dk)]"><Check className="size-3" strokeWidth={3.5} aria-hidden /></span>{t}</li>
               ))}
             </ul>
           </div>
@@ -325,14 +346,14 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
             <div key={i} className={cn("lp-reveal flex items-end gap-2", c.me && "justify-end")} style={iv(0, `${i * 160}ms`)}>
               {!c.me ? <Avatar className="size-9" /> : null}
               <p className={cn("max-w-[78%] rounded-[18px] px-4 py-3 text-[14px] leading-relaxed",
-                c.me ? "rounded-br-[4px] bg-[var(--accent)] font-semibold text-[var(--white)]" : "rounded-bl-[4px] border border-[color:var(--ink-15)] bg-[var(--white)]")}>{c.t}</p>
+                c.me ? "rounded-br-[4px] bg-[var(--accent)] font-semibold text-[var(--on-dk)]" : "rounded-bl-[4px] border border-[color:var(--ink-15)] bg-[var(--white)]")}>{c.t}</p>
             </div>
           ))}
         </div>
       </section>
 
       {/* ===== 予約までの流れ ===== */}
-      <section className="bg-[var(--blue)] px-5 pb-14 pt-14 text-[var(--white)]" aria-labelledby="lp3-flow">
+      <section className="bg-[var(--dk)] px-5 pb-14 pt-14 text-[var(--on-dk)]" aria-labelledby="lp3-flow">
         <h2 id="lp3-flow" className="lp-reveal text-[clamp(26px,8vw,32px)] font-black leading-[1.3] tracking-[-0.03em]">予約は、1分で<br />終わります。</h2>
         <ol className="mt-8 grid gap-3">
           {[
@@ -340,9 +361,9 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
             { t: "オンラインで30分話す", d: "スマホで参加できます（Google Meet）。" },
             { t: "強みと道すじを持ち帰る", d: "その場で何かを決める必要はありません。" },
           ].map((s, i) => (
-            <li key={s.t} className="lp-reveal flex items-center gap-4 rounded-2xl bg-[var(--white-06)] p-4" style={iv(0, `${i * 110}ms`)}>
-              <span className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-[var(--hot2)] text-[22px] font-black text-[var(--hot2)]">{i + 1}</span>
-              <div><p className="text-[15.5px] font-bold">{s.t}</p><p className="mt-0.5 text-[12.5px] text-[var(--white-65)]">{s.d}</p></div>
+            <li key={s.t} className="lp-reveal flex items-center gap-4 rounded-2xl bg-[var(--on-dk-06)] p-4" style={iv(0, `${i * 110}ms`)}>
+              <span className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-[var(--hl-on-dk)] text-[22px] font-black text-[var(--hl-on-dk)]">{i + 1}</span>
+              <div><p className="text-[15.5px] font-bold">{s.t}</p><p className="mt-0.5 text-[12.5px] text-[var(--on-dk-65)]">{s.d}</p></div>
             </li>
           ))}
         </ol>
@@ -365,17 +386,17 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
       </section>
 
       {/* ===== 最後の後押し：青の多面体と、もう一度空き日時 ===== */}
-      <section className="relative overflow-hidden bg-[var(--blue)] px-5 pb-12 pt-14 text-[var(--white)]" aria-labelledby="lp3-last">
+      <section className="relative overflow-hidden bg-[var(--dk)] px-5 pb-12 pt-14 text-[var(--on-dk)]" aria-labelledby="lp3-last">
         <div aria-hidden className="lp3-dots pointer-events-none absolute inset-0 opacity-[0.07]" />
         <div className="relative">
           <h2 id="lp3-last" className="lp-reveal text-[clamp(30px,9.4vw,40px)] font-black leading-[1.22] tracking-[-0.04em]">まずは30分、<br />話してみませんか。</h2>
-          <p className="lp-reveal mt-3 text-[13.5px] leading-relaxed text-[var(--white-85)]">相談は無料です。話を聞くだけでも大丈夫です。</p>
+          <p className="lp-reveal mt-3 text-[13.5px] leading-relaxed text-[var(--on-dk-85)]">相談は無料です。話を聞くだけでも大丈夫です。</p>
           <div className="lp-reveal mt-6">
             <Suspense fallback={<QuickSlotsFallback dark />}>
               <QuickSlots slots={slots} onPick={onPick} onMore={onCta} tone="dark" />
             </Suspense>
           </div>
-          <button type="button" onClick={onCta} className="lp-cta-fx lp-reveal mt-4 flex h-[60px] w-full items-center justify-between rounded-xl border border-[color:var(--hot2)] bg-[var(--hot2)] px-5 text-[16px] font-bold text-[var(--ink)] shadow-[0_8px_20px_-10px_var(--shade-1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--white)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--blue)]">
+          <button type="button" onClick={onCta} className="lp-cta-fx lp-reveal mt-4 flex h-[60px] w-full items-center justify-between rounded-xl border border-[color:var(--cta-bg)] bg-[var(--cta-bg)] px-5 text-[16px] font-bold text-[var(--cta-fg)] shadow-[0_8px_20px_-10px_var(--shade-1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--white)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dk)]">
             {ADVISOR_CTA}<ArrowRight className="size-5" aria-hidden />
           </button>
         </div>
