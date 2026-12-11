@@ -64,7 +64,7 @@ function Squiggle({ className }: { className?: string }) {
 /** 回るシール（無料・30分・オンライン） */
 function Sticker({ className }: { className?: string }) {
   return (
-    <div aria-hidden className={cn("lp-badge-in grid size-[92px] place-items-center rounded-full bg-[var(--accent)] text-[var(--white)] shadow-[0_6px_0_var(--shade-1)]", className)}>
+    <div aria-hidden className={cn("lp-badge-in grid size-[92px] place-items-center rounded-full bg-[var(--accent)] text-[var(--white)] shadow-[0_12px_30px_-14px_var(--shade-1)]", className)}>
       <svg viewBox="0 0 100 100" className="lp-spin absolute size-[92px]" data-anim>
         <defs><path id="lp3-ring" d="M50 50 m-37 0 a37 37 0 1 1 74 0 a37 37 0 1 1 -74 0" /></defs>
         <text fill="currentColor" fontSize="10.5" fontWeight="700" textLength={228} lengthAdjust="spacing"><textPath href="#lp3-ring" textLength={228} lengthAdjust="spacing">相談無料 ・ 30分 ・ オンライン ・</textPath></text>
@@ -99,7 +99,7 @@ function QuickSlots({ slots, onPick, onMore, tone = "light" }: { slots: Promise<
         return (
           <button key={at} type="button" onClick={() => onPick(at)} style={iv(i)}
             className={cn("lp3-chip group flex min-h-[74px] flex-col items-center justify-center rounded-xl border-2 px-1 py-2 tabular-nums motion-safe:transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-              dark ? "border-[color:var(--ink)] bg-[var(--white)] text-[var(--ink)] shadow-[3px_3px_0_var(--ink)] focus-visible:ring-[var(--white)] focus-visible:ring-offset-[var(--hot)]" : "border-[color:var(--ink)] bg-[var(--white)] shadow-[3px_3px_0_var(--ink)] focus-visible:ring-[var(--accent)]")}>
+              dark ? "border-[color:var(--ink)] bg-[var(--white)] text-[var(--ink)] shadow-[0_4px_14px_-8px_var(--shade-2)] focus-visible:ring-[var(--white)] focus-visible:ring-offset-[var(--blue)]" : "border-[color:var(--ink)] bg-[var(--white)] shadow-[0_4px_14px_-8px_var(--shade-2)] focus-visible:ring-[var(--accent)]")}>
             <span className="text-[11px] font-semibold text-[var(--mute)]">{p.md}（{p.w}）</span>
             <span className="text-[20px] font-black leading-tight tracking-tight">{p.t}</span>
             <span className="mt-0.5 whitespace-nowrap text-[10.5px] font-bold text-[var(--accent)]">予約する</span>
@@ -151,7 +151,7 @@ function Quiz({ onCta }: { onCta: () => void }) {
   const done = step >= QUIZ.length;
   const r = done ? TYPES[judge(ans)] : null;
   return (
-    <div className="relative rounded-[20px] border-2 border-[color:var(--ink)] bg-[var(--white)] p-5 shadow-[6px_6px_0_var(--ink)]" data-testid="lp3-quiz">
+    <div className="relative rounded-[20px] border border-[color:var(--ink-15)] bg-[var(--white)] p-5 shadow-[0_14px_36px_-18px_var(--shade-2)]" data-testid="lp3-quiz">
       <div className="flex items-center justify-between text-[12px] font-bold text-[var(--mute)]">
         <span aria-live="polite">{done ? "結果" : `質問 ${step + 1}/${QUIZ.length}`}</span>
         <span className="flex gap-1" aria-hidden>{QUIZ.map((_, i) => <span key={i} className={cn("h-1.5 w-6 rounded-full motion-safe:transition-colors duration-300", i < step || done ? "bg-[var(--accent)]" : "bg-[var(--ink-10)]")} />)}</span>
@@ -202,7 +202,7 @@ const CHAT: { me?: boolean; t: string }[] = [
 ];
 const Avatar = ({ className }: { className?: string }) => (
   // eslint-disable-next-line @next/next/no-img-element -- 静的な小さい画像。next/image の最適化サーバーを通さず軽くする
-  <img src="/lp/nishijima.v1.webp" alt="" aria-hidden width={720} height={567} className={cn("shrink-0 rounded-full border-2 border-[color:var(--ink)] bg-[var(--paper)] object-cover object-[50%_18%]", className)} />
+  <img src="/lp/nishijima.v1.webp" alt="" aria-hidden width={720} height={567} className={cn("shrink-0 rounded-full border border-[color:var(--ink-15)] bg-[var(--paper)] object-cover object-[50%_18%]", className)} />
 );
 
 const FAQ = [
@@ -218,7 +218,7 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
       {/* ===== ファーストビュー（2026-12-11 社長「色が地味」「TOPで離脱しないように」）=====
           鮮やかな青に、見出し・西島の似顔絵・本物の空き日時まで 1 画面（390×844 で固定ボタンの上）に収める */}
       <section className="relative overflow-hidden bg-[var(--blue)] px-5 pb-6 pt-3 text-[var(--white)]" aria-labelledby="lp-title">
-        <div aria-hidden className="lp3-dots pointer-events-none absolute inset-0 opacity-[0.16]" />
+        <div aria-hidden className="lp3-dots pointer-events-none absolute inset-0 opacity-[0.07]" />
         <div className="relative flex items-center justify-between gap-2 text-[11px] font-semibold">
           <span className="truncate text-[var(--white-75)]">{senderName}</span>
           <span className="shrink-0 rounded-full bg-[var(--hot2)] px-2.5 py-1 font-bold text-[var(--ink)]" data-testid="lp-name">{honor ? `${honor}専用` : "あなた専用"}</span>
@@ -253,7 +253,7 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
         </div>
 
         {/* 最短の空き：1 タップでその日時の予約画面へ */}
-        <div className="lp3-pop relative mt-5 rounded-2xl bg-[var(--white)] p-3.5 text-[var(--ink)] shadow-[0_6px_0_var(--shade-1)]" style={iv(0, "250ms")}>
+        <div className="lp3-pop relative mt-5 rounded-2xl bg-[var(--white)] p-3.5 text-[var(--ink)] shadow-[0_12px_30px_-14px_var(--shade-1)]" style={iv(0, "250ms")}>
           <div className="flex items-center justify-between gap-2">
             <p className="text-[14px] font-black">いちばん早い空き<span className="ml-1.5 text-[11px] font-bold text-[var(--mute)]">タップで予約</span></p>
             <p className="flex shrink-0 items-center gap-1.5 text-[11px] font-bold text-[var(--ok)]">受付中</p>
@@ -268,7 +268,7 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
       </section>
 
       {/* ===== 流れる帯 ===== */}
-      <div className="relative -rotate-[1.6deg] scale-[1.04] overflow-hidden border-y-2 border-[color:var(--ink)] bg-[var(--ink)] py-3 text-[var(--hot2)]" aria-hidden data-anim>
+      <div className="relative overflow-hidden bg-[var(--navy2)] py-3 text-[var(--hot2)]" aria-hidden data-anim>
         <div className="lp-marquee" style={{ "--speed": "26s" } as React.CSSProperties}>
           {[0, 1].map((k) => (
             <span key={k} className="flex shrink-0 items-center gap-5 pr-5 text-[15px] font-black tracking-tight">
@@ -281,7 +281,7 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
       </div>
 
       {/* ===== 30 秒タイプ診断 ===== */}
-      <section className="bg-[var(--hot2)] px-5 pb-14 pt-14" aria-labelledby="lp3-quiz">
+      <section className="bg-[var(--calm)] px-5 pb-14 pt-14" aria-labelledby="lp3-quiz">
         <div className="lp-reveal">
           <h2 id="lp3-quiz" className="text-[clamp(26px,8vw,32px)] font-black leading-[1.3] tracking-[-0.03em]">30秒でわかる、<br />あなたのキャリアタイプ</h2>
           <p className="mt-2 text-[13px] font-semibold text-[var(--body)]">3つの質問に、タップで答えるだけ。</p>
@@ -293,7 +293,7 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
       <section className="relative bg-[var(--white)] px-5 pb-16 pt-14" aria-labelledby="lp3-advisor">
         <h2 id="lp3-advisor" className="lp-reveal text-[clamp(26px,8vw,32px)] font-black leading-[1.3] tracking-[-0.03em]">話すのは、<br />この人です。</h2>
         <div className="lp-reveal relative mt-8" style={iv(0, "100ms")}>
-          <div className="relative rounded-[16px] border-2 border-[color:var(--ink)] bg-[var(--paper)] p-5 shadow-[6px_6px_0_var(--accent)]">
+          <div className="relative rounded-[16px] border border-[color:var(--ink-15)] bg-[var(--paper)] p-5 shadow-[0_14px_36px_-18px_var(--shade-2)]">
             <div className="flex items-center gap-4">
               <Avatar className="size-[68px]" />
               <div className="min-w-0">
@@ -325,14 +325,14 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
             <div key={i} className={cn("lp-reveal flex items-end gap-2", c.me && "justify-end")} style={iv(0, `${i * 160}ms`)}>
               {!c.me ? <Avatar className="size-9" /> : null}
               <p className={cn("max-w-[78%] rounded-[18px] px-4 py-3 text-[14px] leading-relaxed",
-                c.me ? "rounded-br-[4px] bg-[var(--accent)] font-semibold text-[var(--white)]" : "rounded-bl-[4px] border-2 border-[color:var(--ink)] bg-[var(--white)]")}>{c.t}</p>
+                c.me ? "rounded-br-[4px] bg-[var(--accent)] font-semibold text-[var(--white)]" : "rounded-bl-[4px] border border-[color:var(--ink-15)] bg-[var(--white)]")}>{c.t}</p>
             </div>
           ))}
         </div>
       </section>
 
       {/* ===== 予約までの流れ ===== */}
-      <section className="bg-[var(--ink)] px-5 pb-14 pt-14 text-[var(--white)]" aria-labelledby="lp3-flow">
+      <section className="bg-[var(--blue)] px-5 pb-14 pt-14 text-[var(--white)]" aria-labelledby="lp3-flow">
         <h2 id="lp3-flow" className="lp-reveal text-[clamp(26px,8vw,32px)] font-black leading-[1.3] tracking-[-0.03em]">予約は、1分で<br />終わります。</h2>
         <ol className="mt-8 grid gap-3">
           {[
@@ -365,8 +365,8 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
       </section>
 
       {/* ===== 最後の後押し：青の多面体と、もう一度空き日時 ===== */}
-      <section className="relative overflow-hidden bg-[var(--hot)] px-5 pb-12 pt-14 text-[var(--white)]" aria-labelledby="lp3-last">
-        <div aria-hidden className="lp3-dots pointer-events-none absolute inset-0 opacity-[0.22]" />
+      <section className="relative overflow-hidden bg-[var(--blue)] px-5 pb-12 pt-14 text-[var(--white)]" aria-labelledby="lp3-last">
+        <div aria-hidden className="lp3-dots pointer-events-none absolute inset-0 opacity-[0.07]" />
         <div className="relative">
           <h2 id="lp3-last" className="lp-reveal text-[clamp(30px,9.4vw,40px)] font-black leading-[1.22] tracking-[-0.04em]">まずは30分、<br />話してみませんか。</h2>
           <p className="lp-reveal mt-3 text-[13.5px] leading-relaxed text-[var(--white-85)]">相談は無料です。話を聞くだけでも大丈夫です。</p>
@@ -375,7 +375,7 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
               <QuickSlots slots={slots} onPick={onPick} onMore={onCta} tone="dark" />
             </Suspense>
           </div>
-          <button type="button" onClick={onCta} className="lp-cta-fx lp-reveal mt-4 flex h-[60px] w-full items-center justify-between rounded-xl border-2 border-[color:var(--ink)] bg-[var(--ink)] px-5 text-[16px] font-bold text-[var(--white)] shadow-[4px_4px_0_var(--shade-1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--white)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--hot)]">
+          <button type="button" onClick={onCta} className="lp-cta-fx lp-reveal mt-4 flex h-[60px] w-full items-center justify-between rounded-xl border border-[color:var(--hot2)] bg-[var(--hot2)] px-5 text-[16px] font-bold text-[var(--ink)] shadow-[0_8px_20px_-10px_var(--shade-1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--white)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--blue)]">
             {ADVISOR_CTA}<ArrowRight className="size-5" aria-hidden />
           </button>
         </div>

@@ -39,8 +39,8 @@ const NOTE = "※年収アップを保証するものではありません。";
  */
 const THEME: Record<LpVariant, React.CSSProperties> = {
   1: { "--bg": "#f3f0e8", "--fg": "#141414", "--muted": "#5c5a54", "--accent": "#e2390f", "--accent-fg": "#ffffff", "--soft": "#e8e4d8", "--line": "#d5d0c2", "--sheet": "#faf8f3", "--head": "'LP Serif', 'Hiragino Mincho ProN', 'Yu Mincho', serif" } as React.CSSProperties,
-  // ③ 西島のイラスト入り（2026-12-11）：生成りの紙×青、手書きの朱（デザイン案 B の似顔絵）
-  3: { "--bg": "#faf5ec", "--fg": "#121212", "--muted": "#5a5a5a", "--accent": "#0064ff", "--accent-fg": "#ffffff", "--soft": "#f1ece2", "--line": "#e4ddd0", "--sheet": "#ffffff", "--hot": "#ff5a2c", "--hot2": "#ffe14d", "--blue": "#0a45ff", "--ink": "#121212", "--ink-07": "rgb(18 18 18 / 0.07)", "--ink-10": "rgb(18 18 18 / 0.1)", "--ink-15": "rgb(18 18 18 / 0.15)", "--ink-20": "rgb(18 18 18 / 0.2)", "--ink-25": "rgb(18 18 18 / 0.25)", "--mute": "#5f5f5f", "--body": "#333333", "--paper": "#faf5ec", "--note": "#fff3c4", "--tint": "#eef4ff", "--ok": "#1f8a4c", "--white": "#ffffff", "--white-06": "rgb(255 255 255 / 0.06)", "--white-25": "rgb(255 255 255 / 0.25)", "--white-50": "rgb(255 255 255 / 0.5)", "--white-65": "rgb(255 255 255 / 0.68)", "--white-75": "rgb(255 255 255 / 0.78)", "--white-85": "rgb(255 255 255 / 0.88)", "--shade-1": "rgb(0 0 0 / 0.18)", "--shade-2": "rgb(0 0 40 / 0.55)", "--shade-3": "rgb(80 60 0 / 0.5)", "--tape": "rgb(255 214 120 / 0.72)", "--dot": "rgb(255 255 255 / 0.9)", "--head": "'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', sans-serif" } as React.CSSProperties,
+  // ③ 西島のイラスト入り（2026-12-11）：紺×生成り×砂色。社長「派手すぎず、落ち着きと安心感のある色」
+  3: { "--bg": "#faf5ec", "--fg": "#121212", "--muted": "#5a5a5a", "--accent": "#24508f", "--accent-fg": "#ffffff", "--soft": "#f1ece2", "--line": "#e4ddd0", "--sheet": "#ffffff", "--hot": "#c9805e", "--hot2": "#ecd3a3", "--blue": "#1b3358", "--navy2": "#132745", "--calm": "#eef1f5", "--ink": "#121212", "--ink-07": "rgb(18 18 18 / 0.07)", "--ink-10": "rgb(18 18 18 / 0.1)", "--ink-15": "rgb(18 18 18 / 0.15)", "--ink-20": "rgb(18 18 18 / 0.2)", "--ink-25": "rgb(18 18 18 / 0.25)", "--mute": "#5f5f5f", "--body": "#333333", "--paper": "#faf5ec", "--note": "#fff3c4", "--tint": "#eef4ff", "--ok": "#1f8a4c", "--white": "#ffffff", "--white-06": "rgb(255 255 255 / 0.06)", "--white-25": "rgb(255 255 255 / 0.25)", "--white-50": "rgb(255 255 255 / 0.5)", "--white-65": "rgb(255 255 255 / 0.68)", "--white-75": "rgb(255 255 255 / 0.78)", "--white-85": "rgb(255 255 255 / 0.88)", "--shade-1": "rgb(0 0 0 / 0.18)", "--shade-2": "rgb(19 39 69 / 0.28)", "--shade-3": "rgb(80 60 0 / 0.5)", "--tape": "rgb(255 214 120 / 0.72)", "--dot": "rgb(255 255 255 / 0.9)", "--head": "'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', sans-serif" } as React.CSSProperties,
   2: { "--bg": "#0c0c0b", "--fg": "#f4f4ef", "--muted": "#9d9d95", "--accent": "#d4ff3a", "--accent-fg": "#0c0c0b", "--soft": "#1a1a18", "--line": "#2b2b28", "--sheet": "#151513", "--head": "'LP Sans', 'Hiragino Sans', 'Noto Sans JP', sans-serif" } as React.CSSProperties,
 };
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
@@ -501,7 +501,7 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
 
       {/* 画面下に固定した申し込みボタン（いつでも押せる） */}
       {showCta && !sheet ? (
-        <div className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-[color:var(--line)]! px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5", v === 3 ? "border-[color:#121212]! bg-[#121212]" : "bg-[var(--bg)]")}>
+        <div className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-[color:var(--line)]! px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5", v === 3 ? "border-[color:var(--navy2)]! bg-[var(--navy2)]" : "bg-[var(--bg)]")}>
           <div className="mx-auto max-w-[480px]">
             {v === 3 ? (
               <button type="button" onClick={() => setSheet(true)} data-testid="lp-cta" aria-label={ADVISOR_CTA}
