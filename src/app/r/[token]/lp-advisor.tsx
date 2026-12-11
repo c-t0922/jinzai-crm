@@ -38,6 +38,10 @@ const jst = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3600_000);
 const hm = (iso: string) => { const t = jst(iso); return `${t.getUTCHours()}:${String(t.getUTCMinutes()).padStart(2, "0")}`; };
 const md = (iso: string) => { const t = jst(iso); return { m: t.getUTCMonth() + 1, d: t.getUTCDate(), w: WD[t.getUTCDay()] }; };
 const vars = (o: Record<string, string | number>) => o as React.CSSProperties;
+/** 日本語の見出しを文節で折り返す：「|」で区切った文節を、途中で折れない塊にする（iPhone の Safari でも効く） */
+function Ph({ t }: { t: string }) {
+  return <>{t.split("|").map((x, i) => <span key={i} className="inline-block">{x}</span>)}</>;
+}
 
 /** 空いている日を早い順に n 日、それぞれ早い時間を k 個まで */
 function nextDays(all: Day[], n: number, k: number) {
@@ -103,7 +107,7 @@ function Widget({ slots, onPick, onMore, days, rise }: { slots: Promise<Day[]>; 
   );
 }
 
-const LEARN = ["あなたの仕事の、どこが評価されているか。", "今の年収は、相場と比べて高いか低いか。", "今の会社で伸ばすか、外に出るか。"];
+const LEARN = ["あなたの仕事の、|どこが|評価されているか。", "今の年収は、|相場と比べて|高いか|低いか。", "今の会社で|伸ばすか、|外に出るか。"];
 const FLOW = [
   { t: "空いている時間を押す", d: "お名前を確かめるだけで予約できます。" },
   { t: "スマホで30分話す", d: "Google Meet を使います。顔を出さなくても大丈夫です。" },
@@ -122,25 +126,25 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
       {/* ===== 1. 最初の画面：見出し → 予約ウィジェット ===== */}
       <section className="px-5 pb-14 pt-8 text-center" aria-labelledby="lp-title">
         <p className="text-[13px] text-[var(--muted)]"><span className="font-semibold text-[var(--ink)]" data-testid="lp-name">{honor ? `${honor}へ` : "あなたへ"}</span>　{senderName}より</p>
-        <h1 id="lp-title" className="lp3-head mt-5 text-[clamp(40px,12vw,64px)] leading-[1.12]">
+        <h1 id="lp-title" className="lp3-head mt-5 text-[clamp(38px,11vw,56px)] leading-[1.2]">
           <span className="block"><span className="lp3-word" style={vars({ "--i": 0 })}>その</span><span className="lp3-word" style={vars({ "--i": 1 })}>頑張りを、</span></span>
           <span className="block"><span className="lp3-word lp3-word-key" style={vars({ "--i": 2 })}>年収に。</span></span>
         </h1>
-        <p className="lp3-line mx-auto mt-4 max-w-[22em] text-[16px] leading-[1.7]" style={vars({ "--i": 3 })}>面談担当の西島が30分、あなたの強みとこれからを一緒に整理します。</p>
+        <p className="lp3-line mx-auto mt-4 max-w-[22em] text-[16px] leading-[1.8]" style={vars({ "--i": 3 })}><Ph t="面談担当の西島が|30分、|あなたの強みと|これからを|一緒に|整理します。" /></p>
         <div className="mx-auto mt-8 max-w-[420px] text-left"><Widget slots={slots} onPick={onPick} onMore={onCta} days={2} rise /></div>
       </section>
 
       {/* ===== 2. ひとこと ===== */}
       <section className="lp3-dark bg-[var(--ink)] px-5 py-20" aria-labelledby="lp3-not">
-        <h2 id="lp3-not" className="lp3-zoom lp3-head text-[clamp(40px,12vw,56px)] leading-[1.18] text-[var(--paper)]!">転職を、<br />すすめない面談です。</h2>
-        <p className="lp3-reveal mt-6 max-w-[30em] text-[16px] leading-[1.85] text-[var(--faint)]">頑張っているのに給料が上がらない。今の仕事を続けていいのか迷っている。決めるのは、話してからで大丈夫です。</p>
+        <h2 id="lp3-not" className="lp3-zoom lp3-head text-[clamp(32px,9.6vw,44px)] leading-[1.3] text-[var(--paper)]!"><Ph t="転職を、|すすめない|面談です。" /></h2>
+        <p className="lp3-reveal mt-6 max-w-[30em] text-[16px] leading-[1.85] text-[var(--faint)]"><Ph t="頑張っているのに|給料が|上がらない。|今の仕事を|続けていいのか|迷っている。|決めるのは、|話してからで|大丈夫です。" /></p>
       </section>
 
       {/* ===== 3. 30分で分かること（読んでいる行だけ濃くなる） ===== */}
       <section className="bg-[var(--paper)] px-5 py-16" aria-labelledby="lp3-learn">
         <h2 id="lp3-learn" className="text-[15px] font-semibold text-[var(--muted)]">30分で分かること</h2>
         <ul className="mt-4 space-y-5">
-          {LEARN.map((t) => <li key={t} className="lp3-head lp3-scrub text-[clamp(24px,7.2vw,32px)] leading-[1.4]">{t}</li>)}
+          {LEARN.map((t) => <li key={t} className="lp3-head lp3-scrub text-[clamp(21px,6vw,26px)] leading-[1.5]"><Ph t={t} /></li>)}
         </ul>
       </section>
 
@@ -148,13 +152,13 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
       <section className="px-5 py-16" aria-labelledby="lp3-advisor">
         <p aria-hidden className="lp3-slide lp3-head text-[clamp(96px,34vw,150px)] leading-[0.95] tracking-[-0.03em]">西島</p>
         <p className="mt-3 text-[14px] text-[var(--muted)]">IEGAO 人材事業 面談担当</p>
-        <h2 id="lp3-advisor" className="lp3-reveal lp3-head mt-8 text-[clamp(30px,9vw,40px)] leading-[1.25]">お話しするのは、<br />西島です。</h2>
-        <p className="mt-5 text-[16px] leading-[1.85]">20代で不動産会社の役員に昇格。男性中心の業界で、成果を出してきました。あなたの強みと適性を、直接お話ししながら確かめます。</p>
+        <h2 id="lp3-advisor" className="lp3-reveal lp3-head mt-8 text-[clamp(28px,8vw,36px)] leading-[1.35]"><Ph t="お話しするのは、|西島です。" /></h2>
+        <p className="mt-5 text-[16px] leading-[1.85]"><Ph t="20代で|不動産会社の|役員に昇格。|男性中心の|業界で、|成果を|出してきました。|あなたの強みと|適性を、|直接|お話ししながら|確かめます。" /></p>
       </section>
 
       {/* ===== 5. 予約から面談まで（順番があるので番号つき） ===== */}
       <section className="bg-[var(--paper)] px-5 py-16" aria-labelledby="lp3-flow">
-        <h2 id="lp3-flow" className="lp3-head text-[clamp(28px,8.4vw,36px)] leading-[1.25]">予約は、1分で<br />終わります。</h2>
+        <h2 id="lp3-flow" className="lp3-head text-[clamp(28px,8vw,36px)] leading-[1.35]"><Ph t="予約は、|1分で|終わります。" /></h2>
         <ol className="lp3-steps relative mt-8 space-y-7">
           {FLOW.map((s, i) => (
             <li key={s.t} className="lp3-reveal relative grid grid-cols-[2.25rem_minmax(0,1fr)] items-start gap-4">
@@ -167,7 +171,7 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
 
       {/* ===== 6. よくある質問 ===== */}
       <section className="px-5 py-16" aria-labelledby="lp3-faq">
-        <h2 id="lp3-faq" className="lp3-head text-[clamp(28px,8.4vw,36px)]">よくある質問</h2>
+        <h2 id="lp3-faq" className="lp3-head text-[clamp(28px,8vw,36px)]">よくある質問</h2>
         <div className="mt-7 border-t border-[color:var(--rule)]">
           {FAQ.map((f) => (
             <details key={f.q} className="border-b border-[color:var(--rule)]">
@@ -182,8 +186,8 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
 
       {/* ===== 7. 最後：もう一度ウィジェット ===== */}
       <section className="bg-[var(--paper)] px-5 pb-14 pt-16 text-center" aria-labelledby="lp3-last">
-        <h2 id="lp3-last" className="lp3-zoom lp3-head text-[clamp(32px,9.6vw,44px)] leading-[1.25]">まずは30分、<br />話してみませんか。</h2>
-        <p className="mt-4 text-[16px]">相談は無料です。話を聞くだけでも大丈夫です。</p>
+        <h2 id="lp3-last" className="lp3-zoom lp3-head text-[clamp(28px,8.4vw,38px)] leading-[1.35]"><Ph t="まずは|30分、|話して|みませんか。" /></h2>
+        <p className="mt-4 text-[16px]"><Ph t="相談は|無料です。|話を|聞くだけでも|大丈夫です。" /></p>
         <div className="lp3-reveal mx-auto mt-8 max-w-[420px] text-left"><Widget slots={slots} onPick={onPick} onMore={onCta} days={3} /></div>
         <button type="button" onClick={onCta} className="lp3-cta lp3-shine mx-auto mt-6 w-full max-w-[420px] text-[17px]">{ADVISOR_CTA}</button>
       </section>

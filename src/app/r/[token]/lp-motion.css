@@ -147,6 +147,7 @@
 @font-face { font-family: "LP Gothic"; src: url("/lp/lp-gothic.v1.woff2") format("woff2"); font-weight: 800; font-display: swap; }
 .lp3-head { font-family: var(--head); font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
 .lp3 h1, .lp3 h2 { text-wrap: balance; }
+.lp3 { line-break: strict; word-break: auto-phrase; } /* 本文も文節で折り返す（対応ブラウザ） */
 .lp3 section { overflow-x: clip; }
 
 /* --- 読み込み時の 1 回 --- */
