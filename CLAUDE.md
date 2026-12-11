@@ -80,6 +80,7 @@
 - すべての画面にローディング・空データ・エラーの状態を用意する。
 - 主要操作にはキーボードショートカットを用意し、フォーカスリングを消さない。
 - 実装後は自分でブラウザで画面を確認し（PC・1366×768・スマホ幅）、操作性・エラー表示を検証して改善する。
+- LP・お客様向け画面のデザインは `.claude/skills/` のデザイン用スキル（hallmark・taste-skill・ui-ux-pro-max・better-*）を使い、仕上げに `node .claude/skills/hallmark/scripts/sloplint.mjs <ファイル>` で「AIっぽさ」を点検する（2026-12-11 社長指示。出どころと注意は `.claude/skills/README.md`）。
 
 ## 7. 開発の進め方
 

@@ -152,9 +152,8 @@
 
 /* ---------- LP③ 手の込んだ紙の質感（2026-12-11 作り直し） ---------- */
 @font-face { font-family: "LP Hand"; src: url("/lp/lp-hand.v1.woff2") format("woff2"); font-weight: 600; font-display: swap; }
-@font-face { font-family: "LP Serif En"; src: url("/lp/lp-serif-en.v1.woff2") format("woff2"); font-style: italic; font-weight: 400; font-display: swap; }
 /* マスキングテープ：半透明の和紙に、端をギザギザに */
-.lp3-tape { background: rgb(255 214 120 / 0.72); mix-blend-mode: multiply; clip-path: polygon(0 8%, 6% 0, 12% 10%, 18% 0, 24% 8%, 100% 0, 96% 50%, 100% 100%, 88% 92%, 80% 100%, 0 100%, 4% 50%); z-index: 2; }
+.lp3-tape { background: var(--tape); mix-blend-mode: multiply; clip-path: polygon(0 8%, 6% 0, 12% 10%, 18% 0, 24% 8%, 100% 0, 96% 50%, 100% 100%, 88% 92%, 80% 100%, 0 100%, 4% 50%); z-index: 2; }
 /* 見出しの手書きの丸がはみ出せるよう、この行だけは隠さず、ふわっと出す */
 .lp-line.lp3-open { overflow: visible; }
 .lp-line.lp3-open > span { animation-name: lp3-rise-fade; }
@@ -176,7 +175,7 @@
   .lp-motion .lp-reveal .lp3-chip { opacity: 1; transform: none; }
 }
 /* LP③ ファーストビュー：青地の細かい網点、最初に見える要素はぽんと出す */
-.lp3-dots { background-image: radial-gradient(rgb(255 255 255 / 0.9) 1px, transparent 1.4px); background-size: 14px 14px; mask-image: linear-gradient(to bottom, #000, transparent 75%); }
+.lp3-dots { background-image: radial-gradient(var(--dot) 1px, transparent 1.4px); background-size: 14px 14px; mask-image: linear-gradient(to bottom, var(--ink), transparent 75%); }
 .lp3-pop { animation: lp3-pop 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) both; animation-delay: var(--d, 150ms); }
 @keyframes lp3-pop { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
 figure.lp3-pop { animation-name: lp3-pop-tilt; }
@@ -187,3 +186,5 @@ figure.lp3-pop { animation-name: lp3-pop-tilt; }
 /* 最初の画面の空き日時は、スクロールを待たずに出す */
 .lp3-pop .lp3-chip { animation: lp3-pop 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both; animation-delay: calc(var(--i, 0) * 90ms + 450ms); }
 @media (prefers-reduced-motion: reduce) { .lp3-pop, .lp3-cta, .lp3-pop .lp3-chip { animation: none !important; } figure.lp3-pop { transform: rotate(-3deg); } }
+.lp3 h1, .lp3 h2 { text-wrap: balance; }
+.lp3 button:disabled { opacity: 0.5; cursor: not-allowed; }
