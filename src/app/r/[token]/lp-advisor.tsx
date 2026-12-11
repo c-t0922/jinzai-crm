@@ -13,7 +13,9 @@ import type { Day } from "./lp-mobile";
  *  - 文字は太い角ゴシック（Noto Sans JP 800、使う字だけ）を大きく。本文は端末の文字
  *  - 1 画面に 1 つのことだけ。中央揃えは最初の画面だけ、あとは左揃え
  *  - 動き：読み込み時に 1 回（見出し → ウィジェットが上がる → 空き時間が順に並ぶ → 最短が 1 回だけ光る）。
- *    スクロールでは「30分で分かること」の 3 行が、読んでいる行だけ濃くなる（CSS のスクロール連動。対応していない端末は最初から全部濃い）
+ *    スクロールでは（CSS のスクロール連動。対応していない端末は最初から全部見える）：黒い面が角丸から画面いっぱいに広がる、
+ *    見出しが寄ってくる、「30分で分かること」は読んでいる行だけ濃くなる、「西島」の大きな名前が横から入る、手順の線が伸びる、最後のボタンに光が走る
+ *    値は .claude/skills/better-motion（段差 80〜100ms、ぼかし 4px・12px、押すと 0.96）
  *    JS なし・transform/opacity/color のみ。動きを減らす設定では止める
  *  - 人物の絵・写真は使わない（2026-12-11 社長「イラストはやめる、ほかで AI 感をなくしてインパクトを」）。名前を大きな文字で見せ、途中の黒い面で強弱をつける
  *  - 実績の数字・お客様の声は確認できていないので載せない。西島の紹介は LP①② と同じ事実だけ
@@ -24,7 +26,7 @@ export const ADVISOR_CTA = "無料キャリア面談を予約する";
 export const LP3_PALETTE = {
   "--canvas": "#F5F5F7", "--paper": "#FFFFFF", "--ink": "#1D1D1F", "--ink-2": "#424245", "--muted": "#6E6E73", "--faint": "#C7C7CC",
   "--blue": "#0066CC", "--blue-2": "#0055AA", "--blue-soft": "#E8F1FB", "--rule": "#D2D2D7",
-  "--focus": "#0066CC", "--glow": "#0066CC73",
+  "--focus": "#0066CC", "--glow": "#0066CC73", "--sheen": "#FFFFFF59",
   "--shadow-widget": "0 0 0 1px #0000000a, 0 2px 4px #0000000a, 0 24px 48px -24px #00000038",
   "--bg": "#F5F5F7", "--fg": "#1D1D1F", "--line": "#D2D2D7", "--soft": "#E8F1FB", "--sheet": "#FFFFFF",
   "--accent": "#0066CC", "--accent-fg": "#FFFFFF",
@@ -121,17 +123,17 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
       <section className="px-5 pb-14 pt-8 text-center" aria-labelledby="lp-title">
         <p className="text-[13px] text-[var(--muted)]"><span className="font-semibold text-[var(--ink)]" data-testid="lp-name">{honor ? `${honor}へ` : "あなたへ"}</span>　{senderName}より</p>
         <h1 id="lp-title" className="lp3-head mt-5 text-[clamp(40px,12vw,64px)] leading-[1.12]">
-          <span className="lp3-line" style={vars({ "--i": 0 })}>その頑張りを、</span>
-          <span className="lp3-line" style={vars({ "--i": 1 })}>年収に。</span>
+          <span className="block"><span className="lp3-word" style={vars({ "--i": 0 })}>その</span><span className="lp3-word" style={vars({ "--i": 1 })}>頑張りを、</span></span>
+          <span className="block"><span className="lp3-word lp3-word-key" style={vars({ "--i": 2 })}>年収に。</span></span>
         </h1>
-        <p className="lp3-line mx-auto mt-4 max-w-[22em] text-[16px] leading-[1.7]" style={vars({ "--i": 2 })}>面談担当の西島が30分、あなたの強みとこれからを一緒に整理します。</p>
+        <p className="lp3-line mx-auto mt-4 max-w-[22em] text-[16px] leading-[1.7]" style={vars({ "--i": 3 })}>面談担当の西島が30分、あなたの強みとこれからを一緒に整理します。</p>
         <div className="mx-auto mt-8 max-w-[420px] text-left"><Widget slots={slots} onPick={onPick} onMore={onCta} days={2} rise /></div>
       </section>
 
       {/* ===== 2. ひとこと ===== */}
       <section className="lp3-dark bg-[var(--ink)] px-5 py-20" aria-labelledby="lp3-not">
-        <h2 id="lp3-not" className="lp3-head text-[clamp(40px,12vw,56px)] leading-[1.18] text-[var(--paper)]!">転職を、<br />すすめない面談です。</h2>
-        <p className="mt-6 max-w-[30em] text-[16px] leading-[1.85] text-[var(--faint)]">頑張っているのに給料が上がらない。今の仕事を続けていいのか迷っている。決めるのは、話してからで大丈夫です。</p>
+        <h2 id="lp3-not" className="lp3-zoom lp3-head text-[clamp(40px,12vw,56px)] leading-[1.18] text-[var(--paper)]!">転職を、<br />すすめない面談です。</h2>
+        <p className="lp3-reveal mt-6 max-w-[30em] text-[16px] leading-[1.85] text-[var(--faint)]">頑張っているのに給料が上がらない。今の仕事を続けていいのか迷っている。決めるのは、話してからで大丈夫です。</p>
       </section>
 
       {/* ===== 3. 30分で分かること（読んでいる行だけ濃くなる） ===== */}
@@ -144,19 +146,19 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
 
       {/* ===== 4. 西島 ===== */}
       <section className="px-5 py-16" aria-labelledby="lp3-advisor">
-        <p aria-hidden className="lp3-head text-[clamp(96px,34vw,150px)] leading-[0.95] tracking-[-0.03em]">西島</p>
+        <p aria-hidden className="lp3-slide lp3-head text-[clamp(96px,34vw,150px)] leading-[0.95] tracking-[-0.03em]">西島</p>
         <p className="mt-3 text-[14px] text-[var(--muted)]">IEGAO 人材事業 面談担当</p>
-        <h2 id="lp3-advisor" className="lp3-head mt-8 text-[clamp(30px,9vw,40px)] leading-[1.25]">お話しするのは、<br />西島です。</h2>
+        <h2 id="lp3-advisor" className="lp3-reveal lp3-head mt-8 text-[clamp(30px,9vw,40px)] leading-[1.25]">お話しするのは、<br />西島です。</h2>
         <p className="mt-5 text-[16px] leading-[1.85]">20代で不動産会社の役員に昇格。男性中心の業界で、成果を出してきました。あなたの強みと適性を、直接お話ししながら確かめます。</p>
       </section>
 
       {/* ===== 5. 予約から面談まで（順番があるので番号つき） ===== */}
       <section className="bg-[var(--paper)] px-5 py-16" aria-labelledby="lp3-flow">
         <h2 id="lp3-flow" className="lp3-head text-[clamp(28px,8.4vw,36px)] leading-[1.25]">予約は、1分で<br />終わります。</h2>
-        <ol className="mt-8 space-y-7">
+        <ol className="lp3-steps relative mt-8 space-y-7">
           {FLOW.map((s, i) => (
-            <li key={s.t} className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-3">
-              <span className="lp3-head text-[28px] leading-none text-[var(--faint)]">{i + 1}</span>
+            <li key={s.t} className="lp3-reveal relative grid grid-cols-[2.25rem_minmax(0,1fr)] items-start gap-4">
+              <span className="lp3-head relative z-[1] grid size-9 place-items-center rounded-full bg-[var(--ink)] text-[17px] leading-none text-[var(--paper)]!">{i + 1}</span>
               <div><p className="text-[17px] font-bold text-[var(--ink)]">{s.t}</p><p className="mt-1 text-[15px] leading-relaxed text-[var(--muted)]">{s.d}</p></div>
             </li>
           ))}
@@ -180,10 +182,10 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
 
       {/* ===== 7. 最後：もう一度ウィジェット ===== */}
       <section className="bg-[var(--paper)] px-5 pb-14 pt-16 text-center" aria-labelledby="lp3-last">
-        <h2 id="lp3-last" className="lp3-head text-[clamp(32px,9.6vw,44px)] leading-[1.25]">まずは30分、<br />話してみませんか。</h2>
+        <h2 id="lp3-last" className="lp3-zoom lp3-head text-[clamp(32px,9.6vw,44px)] leading-[1.25]">まずは30分、<br />話してみませんか。</h2>
         <p className="mt-4 text-[16px]">相談は無料です。話を聞くだけでも大丈夫です。</p>
-        <div className="mx-auto mt-8 max-w-[420px] text-left"><Widget slots={slots} onPick={onPick} onMore={onCta} days={3} /></div>
-        <button type="button" onClick={onCta} className="lp3-cta mx-auto mt-6 w-full max-w-[420px] text-[17px]">{ADVISOR_CTA}</button>
+        <div className="lp3-reveal mx-auto mt-8 max-w-[420px] text-left"><Widget slots={slots} onPick={onPick} onMore={onCta} days={3} /></div>
+        <button type="button" onClick={onCta} className="lp3-cta lp3-shine mx-auto mt-6 w-full max-w-[420px] text-[17px]">{ADVISOR_CTA}</button>
       </section>
     </div>
   );
