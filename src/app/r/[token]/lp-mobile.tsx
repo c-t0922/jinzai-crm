@@ -7,6 +7,7 @@ import { PREFERRED_TIME_LABEL } from "@/lib/dm-email";
 import { bookSlot, markOpened, submitReply } from "./actions";
 import { preload } from "react-dom";
 import "./lp-motion.css";
+import { AdvisorLp, ADVISOR_CTA } from "./lp-advisor";
 
 /**
  * スマホ専用の専用ページ（2026-12-03 社長指示 P2-DM-16）。
@@ -19,7 +20,7 @@ export type LpView = {
   test?: boolean; variant?: number; response: string | null; lastName: string | null; bookedSlot: string | null; meetUrl?: string | null;
   expiresAt: string | null; expired: boolean; senderName: string; senderContact: string; senderAddress: string;
 };
-export type LpVariant = 1 | 2;
+export type LpVariant = 1 | 2 | 3;
 type Preferred = "weekday_day" | "weekday_evening" | "weekend" | "anytime";
 type Done = "booked" | "call_wanted" | "not_interested" | "opt_out" | null;
 
@@ -38,6 +39,8 @@ const NOTE = "※年収アップを保証するものではありません。";
  */
 const THEME: Record<LpVariant, React.CSSProperties> = {
   1: { "--bg": "#f3f0e8", "--fg": "#141414", "--muted": "#5c5a54", "--accent": "#e2390f", "--accent-fg": "#ffffff", "--soft": "#e8e4d8", "--line": "#d5d0c2", "--sheet": "#faf8f3", "--head": "'LP Serif', 'Hiragino Mincho ProN', 'Yu Mincho', serif" } as React.CSSProperties,
+  // ③ 西島のイラスト入り（2026-12-11）：白×青、ラベンダーの区切り（デザイン案 B）
+  3: { "--bg": "#ffffff", "--fg": "#0a0a0a", "--muted": "#5a5a66", "--accent": "#0064ff", "--accent-fg": "#ffffff", "--soft": "#f2f0ff", "--line": "#e7e7ef", "--sheet": "#ffffff", "--head": "'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', sans-serif" } as React.CSSProperties,
   2: { "--bg": "#0c0c0b", "--fg": "#f4f4ef", "--muted": "#9d9d95", "--accent": "#d4ff3a", "--accent-fg": "#0c0c0b", "--soft": "#1a1a18", "--line": "#2b2b28", "--sheet": "#151513", "--head": "'LP Sans', 'Hiragino Sans', 'Noto Sans JP', sans-serif" } as React.CSSProperties,
 };
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
@@ -270,6 +273,7 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
   const opened = useRef(false);
   // 見出しの書体（約 30KB）を最初に読み込む。LP① は明朝だけ、LP② はゴシックと数字だけ
   if (v === 1) preload("/lp/lp-serif.v1.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+  else if (v === 3) preload("/lp/nishijima.v1.webp", { as: "image", fetchPriority: "high" });
   else { preload("/lp/lp-sans.v1.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" }); preload("/lp/lp-num.v1.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" }); }
   const mainRef = useRef<HTMLElement>(null);
 
@@ -336,7 +340,7 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
   const honor = view.lastName ? `${view.lastName}様` : null;
 
   return (
-    <main ref={mainRef} style={THEME[v]} className={cn(v === 1 ? "lp-grain-dark" : "lp-grain-light", "min-h-dvh w-full overflow-x-hidden bg-[var(--bg)] text-[var(--fg)] [overflow-wrap:anywhere] [word-break:auto-phrase]")} data-lp-variant={v}>
+    <main ref={mainRef} style={THEME[v]} className={cn(v === 1 ? "lp-grain-dark" : v === 2 ? "lp-grain-light" : null, "min-h-dvh w-full overflow-x-hidden bg-[var(--bg)] text-[var(--fg)] [overflow-wrap:anywhere] [word-break:auto-phrase]")} data-lp-variant={v}>
       <div aria-hidden className="lp-progress fixed inset-x-0 top-0 z-50 h-[3px] bg-[var(--accent)]" />
       <div className={cn("mx-auto w-full max-w-[480px]", showCta && "pb-[calc(96px+env(safe-area-inset-bottom))]")}>
         {view.test || demo ? (
@@ -385,6 +389,8 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
             </a>
             <button type="button" className="mt-5 text-xs underline" onClick={() => { setDone(null); setSheet(true); }}>日時を変更する</button>
           </section>
+        ) : v === 3 ? (
+          <AdvisorLp honor={honor} onCta={() => setSheet(true)} />
         ) : v === 1 ? (
           <>
             {/* LP① 特別オファー型：方眼紙に右上がりの線、回るバッジ、跳ね続ける「まだ上がる」 */}
@@ -496,7 +502,7 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[color:var(--line)]! bg-[var(--bg)] px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5">
           <div className="mx-auto max-w-[480px]">
             <button type="button" onClick={() => setSheet(true)} className={cn(ctaClass, "lp-cta-fx")} data-testid="lp-cta">
-              {CTA_LABEL}<ArrowRight className="size-5 shrink-0" aria-hidden />
+              {v === 3 ? ADVISOR_CTA : CTA_LABEL}<ArrowRight className="size-5 shrink-0" aria-hidden />
             </button>
           </div>
         </div>

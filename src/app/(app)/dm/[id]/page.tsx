@@ -197,7 +197,7 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
         <Card>
           <CardHeader><CardTitle>専用ページのデザイン</CardTitle></CardHeader>
           <CardContent>
-            <DmLpVariant id={c.id} variant={(camp?.lp_variant as number | null) === 2 ? 2 : 1} />
+            <DmLpVariant id={c.id} variant={(camp?.lp_variant as number | null) === 3 ? 3 : (camp?.lp_variant as number | null) === 2 ? 2 : 1} />
             {isSms && templates.some((t) => t.lpVariant) ? <p className="mt-2 text-xs text-slate-500">送信欄で A・B などのパターンを選んで送った人は、その定型文で決めた専用ページを見ます。</p> : null}
           </CardContent>
         </Card>

@@ -18,12 +18,12 @@ function demoSlots(): Day[] {
   return days;
 }
 
-/** 専用ページ（LP①・LP②）の見本。社内で見た目を確認する用（P2-DM-16） */
+/** 専用ページ（LP①・LP②・LP③）の見本。社内で見た目を確認する用（P2-DM-16） */
 export default async function LpDemoPage({ params }: { params: Promise<{ v: string }> }) {
   const { v } = await params;
-  if (v !== "1" && v !== "2") notFound();
+  if (v !== "1" && v !== "2" && v !== "3") notFound();
   return (
-    <MobileLp variant={Number(v) as 1 | 2} token="demo" demo slots={Promise.resolve(demoSlots())}
+    <MobileLp variant={Number(v) as 1 | 2 | 3} token="demo" demo slots={Promise.resolve(demoSlots())}
       view={{ response: null, lastName: null, bookedSlot: null, expiresAt: null, expired: false, senderName: "IEGAO 人材事業", senderContact: "（問い合わせ先）", senderAddress: "（住所）" }} />
   );
 }

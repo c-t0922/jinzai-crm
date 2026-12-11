@@ -7,16 +7,17 @@ import { setCampaignLpVariant } from "@/server/domain/dm/actions";
 
 const OPTIONS = [
   { v: 1 as const, title: "LP① 特別オファー型", desc: "白×深緑。特別感・信頼感" },
-  { v: 2 as const, title: "LP② 問いかけ型", desc: "黒×オレンジ。強い問いかけ" },
+  { v: 2 as const, title: "LP② 問いかけ型", desc: "黒×ライム。強い問いかけ" },
+  { v: 3 as const, title: "LP③ 西島のイラスト入り", desc: "白×青。面談担当・西島の紹介（追いかけSMSの初期値）" },
 ];
 
 /** 配信の専用ページ（LP）のデザインを選ぶ。送信後に変えても、次に開いた人から新しいデザインになる（P2-DM-16） */
-export function DmLpVariant({ id, variant }: { id: string; variant: 1 | 2 }) {
+export function DmLpVariant({ id, variant }: { id: string; variant: 1 | 2 | 3 }) {
   const [value, setValue] = useState(variant);
   const [pending, start] = useTransition();
   return (
     <div className="space-y-2">
-      <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="専用ページのデザイン">
+      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="専用ページのデザイン">
         {OPTIONS.map((o) => (
           <div key={o.v} className={cn("flex items-center justify-between gap-2 rounded-lg border p-3", value === o.v ? "border-primary bg-primary/5" : "border-border bg-white")}>
             <button type="button" role="radio" aria-checked={value === o.v} disabled={pending} data-testid={`dm-lp-${o.v}`}
