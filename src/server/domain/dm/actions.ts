@@ -11,6 +11,7 @@ import { getSmsProvider } from "@/server/integrations/sms";
 import type { DmBooking } from "@/lib/dm-booking";
 import { buildDmSms, SMS_BODY_MAX, SMS_HOURS } from "@/lib/dm-sms";
 import { DM_MAX_TARGETS } from "@/lib/dm-progress";
+import { FOLLOWUP_KINDS, type FollowupKind } from "@/lib/dm-followup";
 
 type R<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -78,6 +79,50 @@ export async function createCampaign(input: z.input<typeof createSchema>): Promi
       const { error: e2 } = await supabase.rpc("dm_campaign_set_caller", { p_campaign: data as string, p_user: p.callerId });
       if (e2) throw new Error(e2.message);
     }
+    revalidatePath("/dm");
+    return { ok: true, data: data as string };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ---------- 追いかけ配信：DM に反応した人へ SMS をまとめて送る（P2-DM-25） ----------
+export type FollowupPreview = {
+  reacted: number; eligible: number; excludedOptOut: number; excludedNotEligible: number;
+  excludedOtherReaction: number; excludedTalked: number; excludedRecent: number;
+};
+const followupKinds = z.array(z.enum(FOLLOWUP_KINDS)).min(1).max(4).transform((v) => [...new Set(v)]);
+
+export async function previewFollowup(filter: FilterNode, kinds: FollowupKind[], notTalked: boolean): Promise<R<FollowupPreview>> {
+  try {
+    await authorize("dm.manage");
+    const supabase = await createSupabaseServer();
+    const { data, error } = await supabase.rpc("dm_followup_preview", { p_filter: ruleSchema.parse(filter), p_kinds: followupKinds.parse(kinds), p_not_talked: z.boolean().parse(notTalked) });
+    if (error) throw new Error(error.message);
+    return { ok: true, data };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+const followupSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    body: z.string().trim().min(1).max(4000),
+    filter: ruleSchema,
+    kinds: followupKinds,
+    notTalked: z.boolean(),
+  })
+  .refine((v) => [...v.body].length <= SMS_BODY_MAX)
+  .refine((v) => hasNamePlaceholder(v.body));
+
+export async function createFollowup(input: z.input<typeof followupSchema>): Promise<R<string>> {
+  try {
+    await authorize("dm.manage");
+    const p = followupSchema.parse(input);
+    const supabase = await createSupabaseServer();
+    const { data, error } = await supabase.rpc("dm_followup_create", { p_name: p.name, p_body: p.body, p_filter: p.filter, p_kinds: p.kinds, p_not_talked: p.notTalked });
+    if (error) throw new Error(error.message);
     revalidatePath("/dm");
     return { ok: true, data: data as string };
   } catch (e) {

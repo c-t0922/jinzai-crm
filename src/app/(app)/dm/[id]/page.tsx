@@ -2,7 +2,8 @@ import { headers } from "next/headers";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ListPlus } from "lucide-react";
+import { ListPlus, MessageSquareReply } from "lucide-react";
+import { FOLLOWUP_KIND_LABEL, type FollowupKind } from "@/lib/dm-followup";
 import { requireUser } from "@/server/auth/session";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { PageBody, PageHeader } from "@/components/layout/page";
@@ -42,7 +43,7 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
     supabase.from("call_rules").select("value").eq("key", "dm_settings").maybeSingle(),
     supabase.rpc("dm_sent_today"),
     supabase.rpc("dm_sms_sent_today"),
-    supabase.from("dm_campaigns").select("caller_id, lp_variant").eq("id", id).maybeSingle(),
+    supabase.from("dm_campaigns").select("caller_id, lp_variant, followup, followup_kinds, followup_not_talked").eq("id", id).maybeSingle(),
     supabase.rpc("dm_callers"),
     supabase.rpc("dm_campaign_rounds", { p_campaign: id }),
     loadSmsTemplates(),
@@ -57,7 +58,10 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
   const c = ((rows ?? []) as CampaignRow[])[0];
   if (!c) notFound();
   // 条件に合う、まだ対象に入っていない人（分割配信の前に件数の上限つきで作った配信を続けて送るため）。数えられなければ出さない
-  const { data: pv } = await supabase.rpc("dm_preview", { p_filter: c.filter ?? {}, p_channel: c.channel });
+  // 追いかけ配信（P2-DM-25）は、反応した人のうち、まだこの配信に入っていない送れる人を数える
+  const { data: pv } = camp?.followup
+    ? await supabase.rpc("dm_followup_preview", { p_filter: c.filter ?? {}, p_kinds: camp.followup_kinds ?? [], p_not_talked: !!camp.followup_not_talked })
+    : await supabase.rpc("dm_preview", { p_filter: c.filter ?? {}, p_channel: c.channel });
   const addable = Number((pv as { eligible?: number } | null)?.eligible ?? 0);
   const s = (rule?.value ?? {}) as Record<string, string | number | undefined>;
   const ok = senderReady({ name: String(s.sender_name ?? ""), email: String(s.sender_email ?? ""), address: String(s.sender_address ?? ""), contact: String(s.sender_contact ?? "") });
@@ -72,13 +76,17 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
   const responders = (resp ?? []) as Responder[];
   const sentPct = (n: number) => (c.sent ? fmtPct(ratio(n, c.sent)) : "未計測");
   const pg = dmProgress(c);
-  const conditions = describeFilter(c.filter);
+  const conditions = [
+    // 追いかけ配信（P2-DM-25）は選んだ反応の種類も条件として見せる
+    ...(camp?.followup ? [`DMの反応：${((camp.followup_kinds ?? []) as string[]).map((k) => FOLLOWUP_KIND_LABEL[k as FollowupKind]?.label ?? k).join("・")}`, ...(camp.followup_not_talked ? ["まだ電話でお話しできていない人だけ"] : [])] : []),
+    ...describeFilter(c.filter),
+  ];
   const rounds = (roundsRaw ?? []) as { day: string; sent: number; failed: number }[];
   return (
     <>
       <PageHeader
         title={c.name}
-        description={isSms ? "SMS（Android 端末から送信）" : `メール・件名：${c.subject}`}
+        description={camp?.followup ? "追いかけSMS（DMに反応した人へ・Android 端末から送信）" : isSms ? "SMS（Android 端末から送信）" : `メール・件名：${c.subject}`}
         actions={<><DmStatusBadge row={c} /><Link href="/dm" className="text-sm text-slate-500 hover:text-accent-blue">一覧へ戻る</Link></>}
       />
       <PageBody className="space-y-4">
@@ -122,7 +130,7 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
               ) : <p className="mt-1 text-xs text-slate-600">条件なし（送れる人全員）</p>}
             </div>
             {addable > 0 && c.targetCount < 30000 ? <DmExtendButton id={c.id} addable={Math.min(addable, 30000 - c.targetCount)} /> : null}
-            <DmSendPanel id={c.id} channel={c.channel} status={c.status} queued={c.queued} failedRetryable={c.failedRetryable} sentSoFar={c.sent + c.failed} roomToday={room} senderOk={canSend} templates={templates}
+            <DmSendPanel id={c.id} channel={c.channel} status={c.status} queued={c.queued} failedRetryable={c.failedRetryable} sentSoFar={c.sent + c.failed} roomToday={room} senderOk={canSend} templates={camp?.followup ? [] : templates}
               campaignBody={c.body} senderName={String(s.sender_name ?? "")} origin={origin} />
             {rounds.length ? (
               <details className="rounded-md border border-border p-3 text-sm" open={rounds.length > 1}>
@@ -197,7 +205,7 @@ export default async function DmDetailPage({ params }: { params: Promise<{ id: s
         <Card>
           <CardHeader>
             <CardTitle>反応した人・専用ページを見た人</CardTitle>
-            <Link href="/call-lists/new?from=dm" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-white hover:bg-primary/90"><ListPlus className="size-4" /> この人たちで架電リストを作成</Link>
+            <div className="flex flex-wrap gap-2"><Link href="/dm/new?followup=1" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-white px-3 text-xs font-medium text-primary hover:bg-slate-50"><MessageSquareReply className="size-4" /> 追いかけSMSを送る</Link><Link href="/call-lists/new?from=dm" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-white hover:bg-primary/90"><ListPlus className="size-4" /> この人たちで架電リストを作成</Link></div>
           </CardHeader>
           <CardContent className="p-0">
             {!responders.length ? (
