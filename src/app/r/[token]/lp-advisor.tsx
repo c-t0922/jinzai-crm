@@ -25,7 +25,8 @@ const PORTRAIT = "/lp/nishijima.v1.webp";
 export const LP3_PALETTE = {
   "--canvas": "#F5F5F7", "--paper": "#FFFFFF", "--ink": "#1D1D1F", "--ink-2": "#424245", "--muted": "#6E6E73", "--faint": "#C7C7CC",
   "--blue": "#0066CC", "--blue-2": "#0055AA", "--blue-soft": "#E8F1FB", "--rule": "#D2D2D7",
-  "--focus": "#0066CC",
+  "--focus": "#0066CC", "--glow": "#0066CC73",
+  "--shadow-widget": "0 0 0 1px #0000000a, 0 2px 4px #0000000a, 0 24px 48px -24px #00000038",
   "--bg": "#F5F5F7", "--fg": "#1D1D1F", "--line": "#D2D2D7", "--soft": "#E8F1FB", "--sheet": "#FFFFFF",
   "--accent": "#0066CC", "--accent-fg": "#FFFFFF",
   "--head": "'LP Gothic', 'Hiragino Sans', 'Noto Sans JP', sans-serif",
