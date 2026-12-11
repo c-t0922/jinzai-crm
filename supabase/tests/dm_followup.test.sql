@@ -1,6 +1,6 @@
 -- P2-DM-25 DM に反応した人への追いかけ SMS（pgTAP）。前提：pnpm db:reset で架空データ投入済み
 begin;
-select plan(17);
+select plan(20);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -79,6 +79,14 @@ select is((select status from dm_recipients r join ppl p on p.id = r.contact_id 
 select is((select error_code from dm_recipients r join ppl p on p.id = r.contact_id where r.campaign_id = (select id from fc) and p.n = 2), 'already_booked', '理由：予約済み');
 select is((select status from dm_recipients r join ppl p on p.id = r.contact_id where r.campaign_id = (select id from fc) and p.n = 1), 'sending', '最近 DM を送った人でも追いかけは送れる');
 select is((select count(*)::int from audit_logs where action = 'dm.followup_create' and target_id = (select id from fc)::text), 1, '監査ログに残る');
+
+-- ---------- LP③：追いかけ配信は西島のイラスト入りのページが初期値。LP③ は配信詳細から選べる ----------
+select is((select lp_variant::int from dm_campaigns where id = (select id from fc)), 3, '追いかけ配信の専用ページは LP③');
+select is((select lp_variant::int from dm_campaigns where id = '00000000-0000-0000-0000-0000000fa001'), 1, '通常の DM は LP① のまま');
+select pg_temp.login('pm@example.test');
+select dm_campaign_set_lp_variant('00000000-0000-0000-0000-0000000fa001', 3);
+reset role;
+select is((select lp_variant::int from dm_campaigns where id = '00000000-0000-0000-0000-0000000fa001'), 3, '通常の DM でも LP③ を選べる');
 
 select * from finish();
 rollback;

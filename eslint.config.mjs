@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     ".open-next/**",
     ".wrangler/**",
+    // 外部のデザイン用スキル（.claude/skills/README.md）。中身はそのまま置くので lint しない
+    ".claude/**",
   ]),
 ]);
 

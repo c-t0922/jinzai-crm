@@ -145,11 +145,11 @@ export async function setCampaignCaller(id: string, userId: string | null): Prom
 }
 
 /** 配信の専用ページのデザイン（1=特別オファー型、2=問いかけ型）を選ぶ（P2-DM-16） */
-export async function setCampaignLpVariant(id: string, variant: 1 | 2): Promise<R<null>> {
+export async function setCampaignLpVariant(id: string, variant: 1 | 2 | 3): Promise<R<null>> {
   try {
     await authorize("dm.manage");
     const supabase = await createSupabaseServer();
-    const { error } = await supabase.rpc("dm_campaign_set_lp_variant", { p_campaign: z.uuid().parse(id), p_variant: z.union([z.literal(1), z.literal(2)]).parse(variant) });
+    const { error } = await supabase.rpc("dm_campaign_set_lp_variant", { p_campaign: z.uuid().parse(id), p_variant: z.union([z.literal(1), z.literal(2), z.literal(3)]).parse(variant) });
     if (error) throw new Error(error.message);
     revalidatePath(`/dm/${id}`);
     return { ok: true, data: null };

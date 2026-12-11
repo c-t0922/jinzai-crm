@@ -78,7 +78,7 @@ function syncBooking(t: string, slot: string, origin: string, test = false) {
       description: [
         test ? "DM のテスト送信のリンクからの予約です（CRM には記録されていません）。" : "DMの専用ページからご予約いただいた方です。",
         // どの専用ページから予約したか（P2-DM-22。A・B の定型文ごとに専用ページが決まっている）
-        v.variant === 1 || v.variant === 2 ? `予約したページ：LP${v.variant === 1 ? "①（特別オファー型）" : "②（問いかけ型）"}` : null,
+        v.variant === 1 || v.variant === 2 || v.variant === 3 ? `予約したページ：LP${v.variant === 1 ? "①（特別オファー型）" : v.variant === 2 ? "②（問いかけ型）" : "③（西島のイラスト入り）"}` : null,
         timing ? `転職の時期：${timing}` : null,
         "Google Meet の URL はご本人に自動で送っています。電話番号・ご本人のメモは CRM の架電センター（予約時刻から表示）で確認してください。",
       ].filter(Boolean).join("\n"),

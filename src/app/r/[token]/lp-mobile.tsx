@@ -7,6 +7,7 @@ import { PREFERRED_TIME_LABEL } from "@/lib/dm-email";
 import { bookSlot, markOpened, submitReply } from "./actions";
 import { preload } from "react-dom";
 import "./lp-motion.css";
+import { AdvisorLp, ADVISOR_CTA, FirstSlotLabel, LP3_PALETTE } from "./lp-advisor";
 
 /**
  * スマホ専用の専用ページ（2026-12-03 社長指示 P2-DM-16）。
@@ -19,7 +20,7 @@ export type LpView = {
   test?: boolean; variant?: number; response: string | null; lastName: string | null; bookedSlot: string | null; meetUrl?: string | null;
   expiresAt: string | null; expired: boolean; senderName: string; senderContact: string; senderAddress: string;
 };
-export type LpVariant = 1 | 2;
+export type LpVariant = 1 | 2 | 3;
 type Preferred = "weekday_day" | "weekday_evening" | "weekend" | "anytime";
 type Done = "booked" | "call_wanted" | "not_interested" | "opt_out" | null;
 
@@ -38,6 +39,8 @@ const NOTE = "※年収アップを保証するものではありません。";
  */
 const THEME: Record<LpVariant, React.CSSProperties> = {
   1: { "--bg": "#f3f0e8", "--fg": "#141414", "--muted": "#5c5a54", "--accent": "#e2390f", "--accent-fg": "#ffffff", "--soft": "#e8e4d8", "--line": "#d5d0c2", "--sheet": "#faf8f3", "--head": "'LP Serif', 'Hiragino Mincho ProN', 'Yu Mincho', serif" } as React.CSSProperties,
+  // ③ 西島の紹介入り（2026-12-11）：明るい灰×白、押せる所だけ青。色は lp-advisor.tsx の LP3_PALETTE
+  3: { ...LP3_PALETTE } as React.CSSProperties,
   2: { "--bg": "#0c0c0b", "--fg": "#f4f4ef", "--muted": "#9d9d95", "--accent": "#d4ff3a", "--accent-fg": "#0c0c0b", "--soft": "#1a1a18", "--line": "#2b2b28", "--sheet": "#151513", "--head": "'LP Sans', 'Hiragino Sans', 'Noto Sans JP', sans-serif" } as React.CSSProperties,
 };
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
@@ -210,7 +213,9 @@ function Staff({ v }: { v: LpVariant }) {
 function SlotPicker({ slots, slot, setSlot }: { slots: Promise<Day[]>; slot: string | null; setSlot: (s: string | null) => void }) {
   const days = use(slots);
   const firstDay = days.find((d) => d.slots.some((s) => s.ok))?.date ?? days[0]?.date ?? null;
-  const [day, setDay] = useState<string | null>(firstDay);
+  // 先に選んだ時間（ページ内の「いちばん早い空き」から来たとき）があれば、その日を開く
+  const pickedDay = slot ? days.find((d) => d.slots.some((s) => s.at === slot))?.date ?? null : null;
+  const [day, setDay] = useState<string | null>(pickedDay ?? firstDay);
   const daySlots = days.find((d) => d.date === day)?.slots ?? [];
   if (days.length === 0) return <p className="rounded-md bg-[var(--soft)] p-3 text-sm text-[var(--muted)]">ただいまご予約いただける日時がありません。下の「日時を決めずに相談したい」からお申し込みください。</p>;
   return (
@@ -336,7 +341,7 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
   const honor = view.lastName ? `${view.lastName}様` : null;
 
   return (
-    <main ref={mainRef} style={THEME[v]} className={cn(v === 1 ? "lp-grain-dark" : "lp-grain-light", "min-h-dvh w-full overflow-x-hidden bg-[var(--bg)] text-[var(--fg)] [overflow-wrap:anywhere] [word-break:auto-phrase]")} data-lp-variant={v}>
+    <main ref={mainRef} style={THEME[v]} className={cn(v === 1 ? "lp-grain-dark" : v === 2 ? "lp-grain-light" : null, "min-h-dvh w-full overflow-x-hidden bg-[var(--bg)] text-[var(--fg)] [overflow-wrap:anywhere] [word-break:auto-phrase]")} data-lp-variant={v}>
       <div aria-hidden className="lp-progress fixed inset-x-0 top-0 z-50 h-[3px] bg-[var(--accent)]" />
       <div className={cn("mx-auto w-full max-w-[480px]", showCta && "pb-[calc(96px+env(safe-area-inset-bottom))]")}>
         {view.test || demo ? (
@@ -344,10 +349,10 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
             {demo ? "見本ページです（予約・反応は記録されません）" : "テスト送信の確認用ページです（予約・反応は記録されません）"}
           </p>
         ) : null}
-        <div className="mx-5 flex items-center justify-between gap-2 border-b border-[color:var(--line)]! py-2.5 text-[11px] font-semibold tracking-wide text-[var(--muted)]">
+        {v === 3 && mode === "reply" && !done ? null : <div className="mx-5 flex items-center justify-between gap-2 border-b border-[color:var(--line)]! py-2.5 text-[11px] font-semibold tracking-wide text-[var(--muted)]">
           <span className="truncate">{view.senderName}</span>
           <span className="shrink-0 text-[var(--fg)]" data-testid="lp-name">{honor ? `${honor}専用` : "あなた専用"}</span>
-        </div>
+        </div>}
 
         {mode === "stop" && !done ? (
           <section className="px-5 py-10">
@@ -385,6 +390,8 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
             </a>
             <button type="button" className="mt-5 text-xs underline" onClick={() => { setDone(null); setSheet(true); }}>日時を変更する</button>
           </section>
+        ) : v === 3 ? (
+          <AdvisorLp honor={honor} senderName={view.senderName} slots={slots} onCta={() => setSheet(true)} onPick={(at) => { setSlot(at); setError(null); setSheet(true); }} />
         ) : v === 1 ? (
           <>
             {/* LP① 特別オファー型：方眼紙に右上がりの線、回るバッジ、跳ね続ける「まだ上がる」 */}
@@ -493,11 +500,22 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
 
       {/* 画面下に固定した申し込みボタン（いつでも押せる） */}
       {showCta && !sheet ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[color:var(--line)]! bg-[var(--bg)] px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5">
+        <div className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-[color:var(--line)]! px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5", v === 3 ? "lp3-bar border-[color:var(--rule)]! bg-[var(--paper)]" : "bg-[var(--bg)]")}>
           <div className="mx-auto max-w-[480px]">
-            <button type="button" onClick={() => setSheet(true)} className={cn(ctaClass, "lp-cta-fx")} data-testid="lp-cta">
-              {CTA_LABEL}<ArrowRight className="size-5 shrink-0" aria-hidden />
-            </button>
+            {v === 3 ? (
+              <button type="button" onClick={() => setSheet(true)} data-testid="lp-cta" aria-label={ADVISOR_CTA}
+                className="lp3-cta flex h-[60px] w-full items-center justify-between gap-2 pl-4 pr-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]">
+                <span className="min-w-0">
+                  <span className="block text-[clamp(15px,4.4vw,16.5px)] font-semibold leading-tight">無料キャリア面談を予約する</span>
+                  <span className="mt-0.5 block truncate text-[11.5px] font-bold opacity-75 tabular-nums"><Suspense fallback="オンラインで30分"><FirstSlotLabel slots={slots} /></Suspense></span>
+                </span>
+                <span className="shrink-0 rounded-full bg-[var(--paper)] px-3 py-2 text-[13px] font-bold text-[var(--blue)] max-[359px]:hidden">日時を選ぶ</span>
+              </button>
+            ) : (
+              <button type="button" onClick={() => setSheet(true)} className={cn(ctaClass, "lp-cta-fx")} data-testid="lp-cta">
+                {CTA_LABEL}<ArrowRight className="size-5 shrink-0" aria-hidden />
+              </button>
+            )}
           </div>
         </div>
       ) : null}

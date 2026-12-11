@@ -137,3 +137,74 @@
 .lp-off, .lp-off * { animation-play-state: paused !important; }
 /* 常に動くものは別の層で描く（スクロール中も再描画しない） */
 .lp-marquee, .lp-spin, .lp-float { will-change: transform; }
+
+/* ---------- LP③（2026-12-11：一流の製品ページの作法＋ .claude/skills/better-motion の値）----------
+   主役は本物の予約ウィジェット。明るい灰と白、黒い文字、押せる所だけ青。
+   動きは transform / opacity / filter / clip-path / color だけ・JS なし（重くしない）。
+   読み込み時：見出しが語ごと（80ms 差・ぼかし 4px）→ 説明 → ウィジェット → 空き時間が順に → 最短が 1 回光る → 下の予約ボタン。
+   スクロール連動（animation-timeline: view()。対応していない端末は動かず最初から見える）：
+   黒い面が角丸から広がる・見出しが寄る・行が読む位置で濃くなる・名前が横から入る・手順の線が伸びる・最後のボタンに光が走る。 */
+@font-face { font-family: "LP Gothic"; src: url("/lp/lp-gothic.v1.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+.lp3-head { font-family: var(--head); font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
+.lp3 h1, .lp3 h2 { text-wrap: balance; }
+.lp3 { line-break: strict; word-break: auto-phrase; } /* 本文も文節で折り返す（対応ブラウザ） */
+.lp3 section { overflow-x: clip; }
+
+/* --- 読み込み時の 1 回 --- */
+.lp3-word { display: inline-block; animation: lp3-word 0.6s cubic-bezier(0.2, 0, 0, 1) both; animation-delay: calc(var(--i, 0) * 80ms); }
+.lp3-word-key { animation-duration: 0.8s; }
+.lp3-line { display: block; animation: lp3-in 0.4s ease-out both; animation-delay: calc(var(--i, 0) * 100ms + 120ms); }
+.lp3-widget { background: var(--paper); border-radius: 24px; padding: 20px 20px 12px; box-shadow: var(--shadow-widget); }
+.lp3-rise { animation: lp3-rise 0.7s cubic-bezier(0.2, 0, 0, 1) both; animation-delay: 0.45s; }
+.lp3-slot { min-height: 48px; border-radius: 12px; background: var(--blue-soft); color: var(--blue); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums;
+  transition: background-color 0.15s ease-out, color 0.15s ease-out, scale 0.15s ease-out;
+  animation: lp3-in 0.3s ease-out both; animation-delay: calc(750ms + var(--i, 0) * 60ms); }
+.lp3-slot:hover { background: var(--blue); color: var(--paper); }
+.lp3-slot:not(:disabled):active { scale: 0.96; background: var(--blue); color: var(--paper); }
+.lp3-slot-first { animation: lp3-in 0.3s ease-out both, lp3-glow 1.2s ease-out 1; animation-delay: 750ms, 1.4s; }
+.lp3-cta { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: 56px; border-radius: 999px; background: var(--blue); color: var(--paper); font-weight: 700; transition: background-color 0.15s ease-out, scale 0.15s ease-out; }
+.lp3-cta:hover { background: var(--blue-2); }
+.lp3-cta:not(:disabled):active { scale: 0.96; }
+.lp3-bar { animation: lp3-up 0.45s cubic-bezier(0.2, 0, 0, 1) both; animation-delay: 1.6s; }
+
+/* --- スクロール連動（対応端末のみ） --- */
+.lp3-scrub { color: var(--ink); }
+.lp3-steps::before { content: ""; position: absolute; left: calc(1.125rem - 1px); top: 8px; bottom: 8px; width: 2px; background: var(--rule); }
+.lp3-shine::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, var(--sheen) 50%, transparent 65%); transform: translateX(-120%); pointer-events: none; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .lp3-reveal { animation: lp3-in linear both; animation-timeline: view(); animation-range: entry 5% entry 70%; }
+    .lp3-dark { animation: lp3-open linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
+    .lp3-zoom { transform-origin: 0 60%; animation: lp3-zoom linear both; animation-timeline: view(); animation-range: entry 10% cover 40%; }
+    .lp3-scrub { animation: lp3-scrub linear both; animation-timeline: view(); animation-range: entry 20% cover 45%; }
+    .lp3-slide { animation: lp3-slide linear both; animation-timeline: view(); animation-range: entry 0% cover 50%; }
+    .lp3-steps::before { transform-origin: 50% 0; animation: lp3-grow linear both; animation-timeline: view(); animation-range: entry 30% cover 60%; }
+    .lp3-shine::after { animation: lp3-shine linear both; animation-timeline: view(); animation-range: entry 60% cover 55%; }
+  }
+}
+
+.lp3-plus { position: relative; flex: none; width: 14px; height: 14px; transition: rotate 0.2s ease-out; }
+.lp3-plus::before, .lp3-plus::after { content: ""; position: absolute; left: 0; top: 6px; width: 14px; height: 2px; border-radius: 1px; background: var(--muted); }
+.lp3-plus::after { rotate: 90deg; }
+details[open] .lp3-plus { rotate: 45deg; }
+.lp3 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.lp3 button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+@keyframes lp3-word { from { transform: translateY(0.45em); opacity: 0; filter: blur(4px); } }
+@keyframes lp3-in { from { transform: translateY(12px); opacity: 0; filter: blur(4px); } }
+@keyframes lp3-rise { from { transform: translateY(32px) scale(0.98); opacity: 0; } }
+@keyframes lp3-up { from { transform: translateY(110%); } }
+@keyframes lp3-glow { 0% { box-shadow: 0 0 0 0 var(--glow); } 100% { box-shadow: 0 0 0 14px transparent; } }
+@keyframes lp3-open { from { clip-path: inset(0 16px round 32px); } to { clip-path: inset(0 0 round 0); } }
+@keyframes lp3-zoom { from { transform: scale(0.9); opacity: 0.25; } }
+@keyframes lp3-scrub { from { color: var(--faint); } }
+@keyframes lp3-slide { from { transform: translateX(40%); } }
+@keyframes lp3-grow { from { transform: scaleY(0); } }
+@keyframes lp3-shine { to { transform: translateX(120%); } }
+
+/* 動きを減らす設定：移動・ぼかし・拡大はやめ、短い薄れだけ */
+@media (prefers-reduced-motion: reduce) {
+  .lp3-word, .lp3-line, .lp3-rise, .lp3-slot, .lp3-slot-first, .lp3-bar { animation: lp3-fade 0.2s ease-out both; animation-delay: 0s; }
+  .lp3-plus { transition: none; }
+}
+@keyframes lp3-fade { from { opacity: 0; } }

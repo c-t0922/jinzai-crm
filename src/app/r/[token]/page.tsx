@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * DM（SMS・メール）のリンク先＝お一人ずつの専用ページ（未ログイン・スマホ専用、P2-DM-16）。宛名は姓だけを表示する。
- * デザインは配信で選んだもの（1=特別オファー型、2=問いかけ型）。?v=1 / ?v=2 で見比べられる（見た目だけ）。
+ * デザインは配信で選んだもの（1=特別オファー型、2=問いかけ型、3=西島のイラスト入り）。?v=1〜3 で見比べられる（見た目だけ）。
  * 開封はページが画面で表示されたとき（JavaScript）に記録し、リンクの先読みでは記録しない。
  */
 export default async function ReplyPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ a?: string; v?: string }> }) {
@@ -40,7 +40,7 @@ export default async function ReplyPage({ params, searchParams }: { params: Prom
       </main>
     );
   }
-  const variant = v === "1" || v === "2" ? (Number(v) as 1 | 2) : view.variant === 2 ? 2 : 1;
+  const variant = v === "1" || v === "2" || v === "3" ? (Number(v) as 1 | 2 | 3) : view.variant === 2 || view.variant === 3 ? view.variant : 1;
   const slots = view.expired ? Promise.resolve(view.slots) : availableSlots(view.slots);
   return <MobileLp variant={variant} token={token} initialMode={a === "stop" ? "stop" : "reply"} view={view} slots={slots} />;
 }
