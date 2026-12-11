@@ -275,7 +275,6 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
   const opened = useRef(false);
   // 見出しの書体（約 30KB）を最初に読み込む。LP① は明朝だけ、LP② はゴシックと数字だけ
   if (v === 1) preload("/lp/lp-serif.v1.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
-  else if (v === 3) preload("/lp/nishijima.v1.webp", { as: "image", fetchPriority: "high" });
   else { preload("/lp/lp-sans.v1.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" }); preload("/lp/lp-num.v1.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" }); }
   const mainRef = useRef<HTMLElement>(null);
 

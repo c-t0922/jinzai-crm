@@ -15,11 +15,10 @@ import type { Day } from "./lp-mobile";
  *  - 動き：読み込み時に 1 回（見出し → ウィジェットが上がる → 空き時間が順に並ぶ → 最短が 1 回だけ光る）。
  *    スクロールでは「30分で分かること」の 3 行が、読んでいる行だけ濃くなる（CSS のスクロール連動。対応していない端末は最初から全部濃い）
  *    JS なし・transform/opacity/color のみ。動きを減らす設定では止める
- *  - 人物画像は PORTRAIT の 1 か所で差し替えられる（本人の写真に替える予定）
+ *  - 人物の絵・写真は使わない（2026-12-11 社長「イラストはやめる、ほかで AI 感をなくしてインパクトを」）。名前を大きな文字で見せ、途中の黒い面で強弱をつける
  *  - 実績の数字・お客様の声は確認できていないので載せない。西島の紹介は LP①② と同じ事実だけ
  */
 export const ADVISOR_CTA = "無料キャリア面談を予約する";
-const PORTRAIT = "/lp/nishijima.v1.webp";
 
 /** 配色（MobileLp の予約画面もこの変数を使う） */
 export const LP3_PALETTE = {
@@ -88,8 +87,7 @@ function Widget({ slots, onPick, onMore, days, rise }: { slots: Promise<Day[]>; 
   return (
     <div className={rise ? "lp3-widget lp3-rise" : "lp3-widget"}>
       <div className="flex items-center gap-3 border-b border-[color:var(--rule)] pb-4">
-        {/* eslint-disable-next-line @next/next/no-img-element -- 先読み済みの静的画像 */}
-        <img src={PORTRAIT} alt="" width={720} height={567} className="size-12 shrink-0 rounded-full object-cover object-[58%_18%]" />
+        <span aria-hidden className="lp3-head grid size-12 shrink-0 place-items-center rounded-full bg-[var(--ink)] text-[20px] text-[var(--paper)]!">西</span>
         <div className="min-w-0">
           <p className="text-[16px] font-bold text-[var(--ink)]">西島との面談</p>
           <p className="text-[13px] text-[var(--muted)]">オンラインで30分。無料です。</p>
@@ -122,7 +120,7 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
       {/* ===== 1. 最初の画面：見出し → 予約ウィジェット ===== */}
       <section className="px-5 pb-14 pt-8 text-center" aria-labelledby="lp-title">
         <p className="text-[13px] text-[var(--muted)]"><span className="font-semibold text-[var(--ink)]" data-testid="lp-name">{honor ? `${honor}へ` : "あなたへ"}</span>　{senderName}より</p>
-        <h1 id="lp-title" className="lp3-head mt-5 text-[clamp(40px,12.4vw,56px)] leading-[1.16]">
+        <h1 id="lp-title" className="lp3-head mt-5 text-[clamp(40px,12vw,64px)] leading-[1.12]">
           <span className="lp3-line" style={vars({ "--i": 0 })}>その頑張りを、</span>
           <span className="lp3-line" style={vars({ "--i": 1 })}>年収に。</span>
         </h1>
@@ -131,13 +129,13 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
       </section>
 
       {/* ===== 2. ひとこと ===== */}
-      <section className="bg-[var(--paper)] px-5 py-16" aria-labelledby="lp3-not">
-        <h2 id="lp3-not" className="lp3-head text-[clamp(32px,9.6vw,44px)] leading-[1.25]">転職を、<br />すすめない面談です。</h2>
-        <p className="mt-5 max-w-[30em] text-[16px] leading-[1.85]">頑張っているのに給料が上がらない。今の仕事を続けていいのか迷っている。決めるのは、話してからで大丈夫です。</p>
+      <section className="lp3-dark bg-[var(--ink)] px-5 py-20" aria-labelledby="lp3-not">
+        <h2 id="lp3-not" className="lp3-head text-[clamp(40px,12vw,56px)] leading-[1.18] text-[var(--paper)]!">転職を、<br />すすめない面談です。</h2>
+        <p className="mt-6 max-w-[30em] text-[16px] leading-[1.85] text-[var(--faint)]">頑張っているのに給料が上がらない。今の仕事を続けていいのか迷っている。決めるのは、話してからで大丈夫です。</p>
       </section>
 
       {/* ===== 3. 30分で分かること（読んでいる行だけ濃くなる） ===== */}
-      <section className="bg-[var(--paper)] px-5 pb-16" aria-labelledby="lp3-learn">
+      <section className="bg-[var(--paper)] px-5 py-16" aria-labelledby="lp3-learn">
         <h2 id="lp3-learn" className="text-[15px] font-semibold text-[var(--muted)]">30分で分かること</h2>
         <ul className="mt-4 space-y-5">
           {LEARN.map((t) => <li key={t} className="lp3-head lp3-scrub text-[clamp(24px,7.2vw,32px)] leading-[1.4]">{t}</li>)}
@@ -146,9 +144,9 @@ export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: 
 
       {/* ===== 4. 西島 ===== */}
       <section className="px-5 py-16" aria-labelledby="lp3-advisor">
-        {/* eslint-disable-next-line @next/next/no-img-element -- 先読み済みの静的画像 */}
-        <img src={PORTRAIT} alt="面談担当の西島" width={720} height={567} loading="lazy" className="aspect-[4/3] w-full rounded-[24px] object-cover object-[55%_22%]" />
-        <h2 id="lp3-advisor" className="lp3-head mt-7 text-[clamp(30px,9vw,40px)] leading-[1.25]">お話しするのは、<br />西島です。</h2>
+        <p aria-hidden className="lp3-head text-[clamp(96px,34vw,150px)] leading-[0.95] tracking-[-0.03em]">西島</p>
+        <p className="mt-3 text-[14px] text-[var(--muted)]">IEGAO 人材事業 面談担当</p>
+        <h2 id="lp3-advisor" className="lp3-head mt-8 text-[clamp(30px,9vw,40px)] leading-[1.25]">お話しするのは、<br />西島です。</h2>
         <p className="mt-5 text-[16px] leading-[1.85]">20代で不動産会社の役員に昇格。男性中心の業界で、成果を出してきました。あなたの強みと適性を、直接お話ししながら確かめます。</p>
       </section>
 
