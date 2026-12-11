@@ -5,93 +5,124 @@ import type { Day } from "./lp-mobile";
 /**
  * LP③ 面談担当・西島のイラスト入り（2026-12-11 社長指示）。
  *  - 反応した人に、西島の紹介入りで「転職ではなくキャリア面談」として案内するページ
- *  - 「TOP で離脱しない」「面談予約は必ず追従」「落ち着き・安心感のある色」「AI 感は必ず直す」
- * 作り：.claude/skills/hallmark のテーマ Atelier（石灰塗りの紙・焦げ茶の墨・細い罫線・綿の厚紙・明朝の細字・色は青みの灰だけ）。
- *  - 仕事は「予約」。最初の画面に、見出し・ひとこと・西島の似顔絵（台紙に貼った版画のように）・本物の空き日時を置く
- *  - 予約の空き日時は厚紙のカードに、罫線の時間割として刷る。押すとその日時を選んだ予約画面が開く
- *  - 画面下の予約ボタンは常に出す（MobileLp）
+ *  - 「TOP で離脱しない」「面談予約は必ず追従」「落ち着き・安心感」「AI 感は完全に直す」「動きと視線の流れ、ただし重くしない」
+ *
+ * 設計（.claude/skills/frontend-design の手順どおり、2026-12-11）
+ *  - 題材：西島との 30 分のキャリア面談。読む人は SMS から来た働く人。ページの仕事は「予約」
+ *  - 主役：西島の空き状況を、日本の予約表でおなじみの「○×の表」で見せる（題材の言葉で作る）
+ *  - 色：薄い空色の地（白群）、藍墨の文字、御納戸（青緑）の○とボタン、最短の○にだけ梔子色の蛍光ペン
+ *    （生成り＋明朝、黒地＋蛍光色、新聞風の細い罫線、同じ角丸カードの並び、は使わない）
+ *  - 書体：見出しと表の数字は丸ゴシック（Zen Maru Gothic 700、使う字だけ）、本文は端末のゴシック
+ *  - 視線：右上の西島 → 左の見出し → ○×表 → 蛍光ペンの最短の○ → 画面下の予約ボタン（Z の流れ）
+ *  - 動き：読み込み時の 1 回だけ（見出し → ○が時間順に灯る → 最短に線が引かれる → ボタンが上がる）。CSS だけ・transform と opacity のみ
  *  - 実績の数字・お客様の声は確認できていないので載せない。西島の紹介は LP①② と同じ事実だけ
  */
 export const ADVISOR_CTA = "無料キャリア面談を予約する";
 
-/** 配色（hallmark Atelier の token を、そのまま CSS 変数に） */
+/** 配色（MobileLp の予約画面もこの変数を使う） */
 export const LP3_PALETTE = {
-  "--paper": "oklch(94.5% 0.010 76)", "--paper-2": "oklch(91.8% 0.013 74)", "--ink": "oklch(22% 0.024 52)", "--ink-2": "oklch(33% 0.018 54)",
-  "--muted": "oklch(47% 0.014 60)", "--rule": "oklch(81% 0.011 70)", "--accent": "oklch(41% 0.075 248)", "--focus": "oklch(50% 0.095 248)",
-  "--card": "oklch(97.6% 0.007 82)", "--card-edge": "oklch(86% 0.012 72)", "--card-lit": "oklch(98.4% 0.006 84)", "--card-shade": "oklch(96.4% 0.008 78)",
-  "--lit": "oklch(99.6% 0.004 85 / 0.9)", "--press": "oklch(30% 0.03 55 / 0.16)",
-  "--shadow-card": "0 0 0 1px oklch(30% 0.03 55 / 0.05), 0.5px 1px 1px oklch(30% 0.03 55 / 0.08), 3px 8px 14px -6px oklch(30% 0.03 55 / 0.14), 14px 36px 64px -28px oklch(30% 0.03 55 / 0.3)",
-  "--bg": "oklch(94.5% 0.010 76)", "--fg": "oklch(22% 0.024 52)", "--line": "oklch(81% 0.011 70)", "--soft": "oklch(91.8% 0.013 74)",
-  "--sheet": "oklch(97.6% 0.007 82)", "--accent-fg": "oklch(96% 0.008 76)",
-  "--head": "'LP Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', serif",
+  "--mist": "#EAF1F3", "--paper": "#FFFFFF", "--ink": "#22303A", "--ink-2": "#44525C", "--muted": "#66747D",
+  "--teal": "#2E6670", "--teal-2": "#24535B", "--teal-soft": "#DCEBEC", "--rule": "#C9D7DA", "--marker": "#F2C75C", "--busy": "#B8C3C7",
+  "--focus": "#2E6670",
+  "--bg": "#EAF1F3", "--fg": "#22303A", "--line": "#C9D7DA", "--soft": "#DCEBEC", "--sheet": "#FFFFFF",
+  "--accent": "#2E6670", "--accent-fg": "#FFFFFF",
+  "--head": "'LP Maru', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', sans-serif",
 } as React.CSSProperties;
 
-const d = (ms: number) => ({ "--d": `${ms}ms` }) as React.CSSProperties;
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
-const parts = (iso: string) => {
-  const t = new Date(new Date(iso).getTime() + 9 * 3600_000);
-  return { md: `${t.getUTCMonth() + 1}月${t.getUTCDate()}日`, w: WD[t.getUTCDay()], hm: `${String(t.getUTCHours()).padStart(2, "0")}:${String(t.getUTCMinutes()).padStart(2, "0")}` };
-};
-/** 空いている日を早い順に n 日、それぞれ早い時間を 3 つまで */
-function nextDays(days: Day[], n: number) {
-  return days.filter((x) => x.slots.some((s) => s.ok)).slice(0, n).map((x) => ({ date: x.date, slots: x.slots.filter((s) => s.ok).slice(0, 3).map((s) => s.at) }));
+const jst = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3600_000);
+const hm = (iso: string) => { const t = jst(iso); return `${t.getUTCHours()}:${String(t.getUTCMinutes()).padStart(2, "0")}`; };
+const md = (iso: string) => { const t = jst(iso); return { m: t.getUTCMonth() + 1, d: t.getUTCDate(), w: WD[t.getUTCDay()] }; };
+const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+
+type Chart = { days: { date: string; label: { m: number; d: number; w: string } }[]; rows: { time: string; cells: ({ at: string; ok: boolean } | null)[] }[]; first: string | null };
+/** 空きのある日を早い順に 3 日、空きのある時間を早い順に rows 行。表の外の時間は null */
+function buildChart(all: Day[], rows: number): Chart {
+  const days = all.filter((x) => x.slots.some((s) => s.ok)).slice(0, 3);
+  const times = [...new Set(days.flatMap((x) => x.slots.filter((s) => s.ok).map((s) => hm(s.at))))].sort((a, b) => mins(a) - mins(b)).slice(0, rows);
+  const first = days[0]?.slots.find((s) => s.ok)?.at ?? null;
+  return {
+    days: days.map((x) => ({ date: x.date, label: md(x.slots[0].at) })),
+    rows: times.map((time) => ({ time, cells: days.map((x) => x.slots.find((s) => hm(s.at) === time) ?? null) })),
+    first,
+  };
 }
 
-/** 空き日時の時間割（厚紙のカード）。時間を押すと、その日時を選んだ予約画面が開く */
-function Timetable({ slots, onPick, onMore }: { slots: Promise<Day[]>; onPick: (at: string) => void; onMore: () => void }) {
-  const list = nextDays(use(slots), 3);
-  if (list.length === 0) {
-    return <p className="px-1 py-4 text-[14px] text-[var(--ink-2)]">ただいま空きを調整しています。<button type="button" onClick={onMore} className="lp3-link font-semibold text-[var(--ink)]">電話での相談を申し込む</button></p>;
+/** ○×の予約表。○を押すと、その日時を選んだ予約画面が開く */
+function SlotChart({ slots, onPick, onMore, rows }: { slots: Promise<Day[]>; onPick: (at: string) => void; onMore: () => void; rows: number }) {
+  const c = buildChart(use(slots), rows);
+  if (c.days.length === 0) {
+    return <p className="px-1 py-5 text-[14px] text-[var(--ink-2)]">ただいま空きを調整しています。<button type="button" onClick={onMore} className="font-bold text-[var(--teal)] underline underline-offset-4">電話での相談を申し込む</button></p>;
   }
+  let n = 0;
   return (
-    <div className="lp3-ruled" data-testid="lp3-quick-slots">
-      {list.map((day) => {
-        const p = parts(day.slots[0]);
-        return (
-          <div key={day.date} className="flex items-center gap-3 py-2.5">
-            <p className="w-[5.6em] shrink-0 leading-tight"><span className="lp3-serif block text-[17px]">{p.md}</span><span className="text-[12px] text-[var(--muted)]">{p.w}曜日</span></p>
-            <div className="grid flex-1 grid-cols-3 gap-1.5">
-              {day.slots.map((at) => (
-                <button key={at} type="button" onClick={() => onPick(at)} aria-label={`${p.md}（${p.w}）${parts(at).hm}で予約する`}
-                  className="lp3-chip h-11 text-[15px] font-semibold tabular-nums text-[var(--ink)]">{parts(at).hm}</button>
-              ))}
-            </div>
-          </div>
-        );
-      })}
-    </div>
+    <table className="lp3-chart w-full table-fixed border-collapse text-center" data-testid="lp3-quick-slots">
+      <caption className="sr-only">西島の空いている日時。○を押すと予約できます</caption>
+      <thead>
+        <tr>
+          <th scope="col" className="w-[3.6em]"><span className="sr-only">時間</span></th>
+          {c.days.map((x) => (
+            <th key={x.date} scope="col" className="pb-2 align-bottom font-normal">
+              <span className="lp3-maru block text-[19px] leading-none tabular-nums text-[var(--ink)]">{x.label.m}/{x.label.d}</span>
+              <span className="mt-1 block text-[12px] text-[var(--muted)]">{x.label.w}曜</span>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {c.rows.map((r) => (
+          <tr key={r.time} className="border-t border-[color:var(--rule)]">
+            <th scope="row" className="lp3-maru py-1 text-left text-[15px] tabular-nums text-[var(--ink-2)]">{r.time}</th>
+            {r.cells.map((s, i) => {
+              const day = c.days[i].label;
+              if (!s) return <td key={i} className="py-1"><span className="sr-only">受付時間外</span></td>;
+              if (!s.ok) return <td key={i} className="py-1"><span aria-hidden className="lp3-maru text-[17px] text-[var(--busy)]">×</span><span className="sr-only">予約済み</span></td>;
+              const isFirst = s.at === c.first;
+              return (
+                <td key={i} className="py-1">
+                  <button type="button" onClick={() => onPick(s.at)} aria-label={`${day.m}月${day.d}日（${day.w}）${r.time}で予約する${isFirst ? "（いちばん早い空き）" : ""}`}
+                    className={isFirst ? "lp3-o lp3-o-first" : "lp3-o"} style={{ "--i": n++ } as React.CSSProperties}>
+                    <span aria-hidden className="lp3-o-ring" />
+                  </button>
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
-function TimetableFallback() {
-  return <div className="lp3-ruled" role="status" aria-label="空いている日時を確認しています">{[0, 1, 2].map((i) => <div key={i} className="h-[62px] animate-pulse bg-[var(--paper-2)] motion-reduce:animate-none" />)}</div>;
+function ChartFallback() {
+  return <div role="status" aria-label="空いている日時を確認しています" className="h-[214px] animate-pulse rounded-[10px] bg-[var(--mist)] motion-reduce:animate-none" />;
 }
-/** 画面下の固定ボタン用：一番早い空き（例「最短 12月14日（月）10:00」） */
+/** 画面下の固定ボタン用：一番早い空き（例「いちばん早い空き 12/14（月）10:00」） */
 export function FirstSlotLabel({ slots }: { slots: Promise<Day[]> }) {
-  const first = nextDays(use(slots), 1)[0]?.slots[0];
+  const first = buildChart(use(slots), 1).first;
   if (!first) return <>電話での相談も受け付けています</>;
-  const p = parts(first);
-  return <>最短 {p.md}（{p.w}）{p.hm}</>;
+  const p = md(first);
+  return <>いちばん早い空き {p.m}/{p.d}（{p.w}）{hm(first)}</>;
 }
 
-function BookingCard({ slots, onPick, onMore, title }: { slots: Promise<Day[]>; onPick: (at: string) => void; onMore: () => void; title: string }) {
+/** 予約表の紙。表の下に「ほかの日時」 */
+function ChartSheet({ slots, onPick, onMore, rows }: { slots: Promise<Day[]>; onPick: (at: string) => void; onMore: () => void; rows: number }) {
   return (
-    <div className="lp3-stock px-5 pb-5 pt-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <p className="lp3-serif whitespace-nowrap text-[19px]">{title}</p>
-        <p className="whitespace-nowrap text-[12px] text-[var(--muted)]">30分・オンライン・無料</p>
+    <div className="lp3-sheet">
+      <div className="flex items-end justify-between gap-3 pb-3">
+        <p className="lp3-maru text-[17px] text-[var(--ink)]">西島の空き</p>
+        <p className="text-[12px] text-[var(--muted)]">○を押すと予約できます</p>
       </div>
-      <div className="mt-3">
-        <Suspense fallback={<TimetableFallback />}><Timetable slots={slots} onPick={onPick} onMore={onMore} /></Suspense>
-      </div>
-      <button type="button" onClick={onMore} className="lp3-link mt-3 text-[13px] font-semibold text-[var(--ink)]">ほかの日時から選ぶ</button>
+      <Suspense fallback={<ChartFallback />}><SlotChart slots={slots} onPick={onPick} onMore={onMore} rows={rows} /></Suspense>
+      <button type="button" onClick={onMore} className="mt-2 min-h-11 text-[14px] font-bold text-[var(--teal)] underline decoration-1 underline-offset-[5px]">ほかの日時を見る</button>
     </div>
   );
 }
 
+const TALK = ["これまでの仕事で、評価されてきたこと", "今の年収が、相場と比べてどうか", "今の会社で伸ばす道と、外に出る道"];
 const FLOW = [
-  { t: "このページで日時を選ぶ", d: "空いている時間を押すだけです。" },
-  { t: "オンラインで30分お話しする", d: "スマホで参加できます（Google Meet）。" },
-  { t: "強みとこれからの道すじを持ち帰る", d: "その場で何かを決める必要はありません。" },
+  { when: "いま", t: "このページで日時を選ぶ", d: "○を押して、お名前を確かめるだけです。" },
+  { when: "当日", t: "スマホで30分お話しする", d: "Google Meet を使います。顔を出さなくても大丈夫です。" },
+  { when: "そのあと", t: "ゆっくり考える", d: "その場で何かを決める必要はありません。" },
 ];
 const FAQ = [
   { q: "費用はかかりますか", a: "かかりません。相談は無料です。" },
@@ -102,79 +133,90 @@ const FAQ = [
 
 export function AdvisorLp({ honor, senderName, slots, onCta, onPick }: { honor: string | null; senderName: string; slots: Promise<Day[]>; onCta: () => void; onPick: (at: string) => void }) {
   return (
-    <div className="lp3 bg-[var(--paper)] text-[var(--ink-2)]">
-      {/* ===== 最初の画面：見出し・ひとこと・似顔絵・空き日時 ===== */}
-      <section className="px-5 pb-8 pt-3" aria-labelledby="lp-title">
-        <div className="flex items-center justify-between gap-2 border-b border-[color:var(--rule)] pb-2.5 text-[12px]">
-          <span className="truncate text-[var(--muted)]">{senderName}</span>
-          <span className="shrink-0 text-[var(--ink)]" data-testid="lp-name">{honor ? `${honor}へのご案内` : "あなたへのご案内"}</span>
-        </div>
-        <h1 id="lp-title" className="lp3-serif lp3-fade mt-7 text-[clamp(34px,10.4vw,46px)] leading-[1.22]">その頑張り、<br />年収に<br />変えませんか。</h1>
-        <div className="mt-6 grid grid-cols-[minmax(0,1fr)_42%] items-end gap-4">
-          <div className="lp3-fade" style={d(150)}>
-            <p className="text-[14.5px] leading-[1.85]">面談担当の西島が、あなたの強みとこれからを一緒に整理します。転職するかは、話してから決めて大丈夫です。</p>
+    <div className="lp3 bg-[var(--mist)] text-[var(--ink-2)]">
+      {/* ===== 最初の画面：西島 → 見出し → ○×表（下に固定の予約ボタン） ===== */}
+      <section className="px-5 pb-10 pt-4" aria-labelledby="lp-title">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 pt-1 text-[12.5px] leading-relaxed">
+            <p className="truncate text-[var(--muted)]">{senderName}</p>
+            <p className="text-[var(--ink)]" data-testid="lp-name">{honor ? `${honor}へ` : "あなたへ"}</p>
           </div>
-          <figure className="lp3-fade" style={d(250)}>
-            <div className="lp3-mat">
-              {/* eslint-disable-next-line @next/next/no-img-element -- 先読み済みの静的画像（約27KB） */}
-              <img src="/lp/nishijima.v1.webp" alt="面談担当の西島" width={720} height={567} fetchPriority="high" className="block aspect-[4/5] w-full object-cover object-[55%_15%]" />
-            </div>
-            <figcaption className="mt-2 text-[12px] leading-snug"><span className="text-[var(--ink)]">西島</span><span className="text-[var(--muted)]">　面談担当</span></figcaption>
+          <figure className="lp3-face shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element -- 先読み済みの静的画像（約27KB） */}
+            <img src="/lp/nishijima.v1.webp" alt="面談担当の西島" width={720} height={567} fetchPriority="high" className="block size-[92px] rounded-[18px] object-cover object-[58%_18%]" />
+            <figcaption className="mt-1 text-center text-[11.5px] text-[var(--ink-2)]">面談担当 西島</figcaption>
           </figure>
         </div>
-        <div className="lp3-fade mt-7" style={d(350)}>
-          <BookingCard slots={slots} onPick={onPick} onMore={onCta} title="いま空いている日時" />
-        </div>
+        <h1 id="lp-title" className="lp3-maru -mt-5 text-[clamp(31px,9.4vw,42px)] leading-[1.32] text-[var(--ink)]">
+          <span className="lp3-line" style={{ "--i": 0 } as React.CSSProperties}>その頑張り、</span>
+          <span className="lp3-line" style={{ "--i": 1 } as React.CSSProperties}>年収に</span>
+          <span className="lp3-line" style={{ "--i": 2 } as React.CSSProperties}>変えませんか。</span>
+        </h1>
+        <p className="mt-4 max-w-[30em] text-[15px] leading-[1.8]">西島が30分、あなたの強みとこれからを一緒に整理します。転職するかどうかは、話してから決めて大丈夫です。</p>
+        <div className="mt-6"><ChartSheet slots={slots} onPick={onPick} onMore={onCta} rows={4} /></div>
       </section>
 
-      {/* ===== ひとこと（面談の考え方） ===== */}
-      <section className="border-t border-[color:var(--rule)] px-5 py-12" aria-labelledby="lp3-statement">
-        <h2 id="lp3-statement" className="lp3-serif lp-reveal text-[clamp(24px,7.2vw,30px)] leading-[1.5]">転職を勧める面談では<br />ありません。<br />あなたの仕事を、<br />言葉にする30分です。</h2>
-        <p className="lp3-dropcap lp-reveal mt-6 text-[15px] leading-[1.9]">頑張っているのに給料が上がらない。今の仕事を続けていいのか迷っている。自分の強みがよく分からない。そんなときに、これまでの経験を一緒に振り返り、今の会社で伸ばす道も含めて、現実的な次の一歩を考えます。</p>
-      </section>
-
-      {/* ===== 西島の紹介 ===== */}
-      <section className="bg-[var(--paper-2)] px-5 py-12" aria-labelledby="lp3-advisor">
-        <h2 id="lp3-advisor" className="lp3-serif lp-reveal text-[clamp(24px,7.2vw,30px)] leading-[1.4]">お話しするのは、<br />西島です。</h2>
-        <ul className="lp3-ruled lp-reveal mt-6 text-[15px]">
-          {["20代で、不動産会社の役員に昇格", "男性中心の業界で、成果を出してきた", "あなたの強みと適性を、直接確かめます"].map((t) => <li key={t} className="py-3.5 text-[var(--ink)]">{t}</li>)}
+      {/* ===== 30分で話すこと ===== */}
+      <section className="bg-[var(--paper)] px-5 py-12" aria-labelledby="lp3-talk">
+        <h2 id="lp3-talk" className="lp3-maru text-[clamp(23px,6.8vw,28px)] leading-[1.45] text-[var(--ink)]">転職をすすめる面談では<br />ありません。</h2>
+        <p className="mt-4 text-[15px] leading-[1.85]">頑張っているのに給料が上がらない。今の仕事を続けていいのか迷っている。そんなときに、30分でこんな話をします。</p>
+        <ul className="mt-6 space-y-3">
+          {TALK.map((t) => (
+            <li key={t} className="flex items-start gap-3 text-[15.5px] font-bold leading-snug text-[var(--ink)]">
+              <span aria-hidden className="lp3-maru mt-[1px] text-[17px] leading-none text-[var(--teal)]">○</span>{t}
+            </li>
+          ))}
         </ul>
       </section>
 
-      {/* ===== 当日の流れ ===== */}
-      <section className="px-5 py-12" aria-labelledby="lp3-flow">
-        <h2 id="lp3-flow" className="lp3-serif lp-reveal text-[clamp(24px,7.2vw,30px)] leading-[1.4]">予約から面談まで</h2>
-        <ol className="lp3-ruled lp-reveal mt-6">
-          {FLOW.map((s, i) => (
-            <li key={s.t} className="flex gap-4 py-4">
-              <span className="lp3-serif w-6 shrink-0 text-[24px] leading-none">{i + 1}</span>
-              <div><p className="text-[15.5px] font-semibold text-[var(--ink)]">{s.t}</p><p className="mt-1 text-[13.5px] text-[var(--muted)]">{s.d}</p></div>
+      {/* ===== 西島の紹介 ===== */}
+      <section className="px-5 py-12" aria-labelledby="lp3-advisor">
+        <div className="grid grid-cols-[38%_minmax(0,1fr)] items-center gap-5">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 先読み済みの静的画像 */}
+          <img src="/lp/nishijima.v1.webp" alt="" width={720} height={567} loading="lazy" className="aspect-[4/5] w-full rounded-[22px] object-cover object-[55%_15%]" />
+          <div>
+            <h2 id="lp3-advisor" className="lp3-maru text-[clamp(22px,6.4vw,27px)] leading-[1.4] text-[var(--ink)]">お話しするのは<br />西島です</h2>
+            <p className="mt-2 text-[13px] text-[var(--muted)]">IEGAO 人材事業 面談担当</p>
+          </div>
+        </div>
+        <p className="mt-6 text-[15px] leading-[1.85]">20代で不動産会社の役員に昇格。男性中心の業界で、成果を出してきました。あなたの強みと適性を、直接お話ししながら確かめます。</p>
+      </section>
+
+      {/* ===== 予約から面談まで（順番があるので時系列で） ===== */}
+      <section className="bg-[var(--paper)] px-5 py-12" aria-labelledby="lp3-flow">
+        <h2 id="lp3-flow" className="lp3-maru text-[clamp(22px,6.4vw,27px)] text-[var(--ink)]">予約から面談まで</h2>
+        <ol className="lp3-flow mt-6">
+          {FLOW.map((s) => (
+            <li key={s.t} className="relative pb-6 pl-[4.6em] last:pb-0">
+              <span className="lp3-maru absolute left-0 top-0 text-[14px] text-[var(--teal)]">{s.when}</span>
+              <p className="text-[15.5px] font-bold text-[var(--ink)]">{s.t}</p>
+              <p className="mt-1 text-[14px] leading-relaxed text-[var(--muted)]">{s.d}</p>
             </li>
           ))}
         </ol>
       </section>
 
       {/* ===== よくある質問 ===== */}
-      <section className="border-t border-[color:var(--rule)] px-5 py-12" aria-labelledby="lp3-faq">
-        <h2 id="lp3-faq" className="lp3-serif lp-reveal text-[clamp(24px,7.2vw,30px)] leading-[1.4]">よくあるご質問</h2>
-        <div className="lp3-ruled lp-reveal mt-6">
+      <section className="px-5 py-12" aria-labelledby="lp3-faq">
+        <h2 id="lp3-faq" className="lp3-maru text-[clamp(22px,6.4vw,27px)] text-[var(--ink)]">よくある質問</h2>
+        <div className="mt-5 space-y-2">
           {FAQ.map((f) => (
-            <details key={f.q} className="group">
-              <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-3 py-3 text-[15px] font-semibold text-[var(--ink)] [&::-webkit-details-marker]:hidden">
-                {f.q}<span aria-hidden className="lp3-serif text-[22px] leading-none text-[var(--muted)] group-open:hidden">＋</span><span aria-hidden className="lp3-serif hidden text-[22px] leading-none text-[var(--muted)] group-open:inline">－</span>
+            <details key={f.q} className="group rounded-[10px] bg-[var(--paper)]">
+              <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[15px] font-bold text-[var(--ink)] [&::-webkit-details-marker]:hidden">
+                {f.q}<span aria-hidden className="lp3-plus" />
               </summary>
-              <p className="pb-4 text-[14.5px] leading-relaxed">{f.a}</p>
+              <p className="px-4 pb-4 text-[14.5px] leading-relaxed">{f.a}</p>
             </details>
           ))}
         </div>
       </section>
 
-      {/* ===== 最後：もう一度、空き日時 ===== */}
-      <section className="bg-[var(--paper-2)] px-5 pb-12 pt-12" aria-labelledby="lp3-last">
-        <h2 id="lp3-last" className="lp3-serif lp-reveal text-[clamp(26px,8vw,34px)] leading-[1.4]">まずは30分、<br />話してみませんか。</h2>
-        <p className="lp-reveal mt-3 text-[14.5px]">相談は無料です。話を聞くだけでも大丈夫です。</p>
-        <div className="lp-reveal mt-6"><BookingCard slots={slots} onPick={onPick} onMore={onCta} title="空いている日時" /></div>
-        <button type="button" onClick={onCta} className="lp3-btn lp3-btn-ink lp-reveal mt-5 w-full text-[16px]">{ADVISOR_CTA}</button>
+      {/* ===== 最後：もう一度、○×表 ===== */}
+      <section className="bg-[var(--paper)] px-5 pb-12 pt-12" aria-labelledby="lp3-last">
+        <h2 id="lp3-last" className="lp3-maru text-[clamp(25px,7.6vw,32px)] leading-[1.4] text-[var(--ink)]">まずは30分、<br />話してみませんか。</h2>
+        <p className="mt-3 text-[15px]">相談は無料です。話を聞くだけでも大丈夫です。</p>
+        <div className="mt-6"><ChartSheet slots={slots} onPick={onPick} onMore={onCta} rows={6} /></div>
+        <button type="button" onClick={onCta} className="lp3-cta mt-6 w-full text-[16.5px]">{ADVISOR_CTA}</button>
       </section>
     </div>
   );
