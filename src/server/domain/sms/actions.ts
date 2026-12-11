@@ -67,3 +67,30 @@ export async function sendChatSms(input: z.input<typeof sendSchema>): Promise<R<
     return fail(e);
   }
 }
+
+const releaseSchema = z.object({
+  contactId: z.uuid(),
+  reason: z.string().trim().min(1).max(300),
+});
+
+/**
+ * 配信停止を解除する（P2-DM-24。管理者・PM のみ）。
+ * 返信の自動判定で誤って停止になった人を戻す。DB 側でも権限を確認し、元の停止の記録・解除した人・理由を残す。
+ */
+export async function releaseOptOut(input: z.input<typeof releaseSchema>): Promise<R<{ released: number }>> {
+  try {
+    await authorize("dm.manage");
+    const p = releaseSchema.parse(input);
+    const supabase = await createSupabaseServer();
+    const { data, error } = await supabase.rpc("dm_optout_release", { p_contact: p.contactId, p_reason: p.reason });
+    if (error) {
+      if (error.message.includes("NOT_FOUND")) throw new AppError("NOT_FOUND", "お客様が見つかりません");
+      throw new Error(error.message);
+    }
+    revalidatePath("/messages");
+    revalidatePath(`/messages/${p.contactId}`);
+    return { ok: true, data: { released: Number(data ?? 0) } };
+  } catch (e) {
+    return fail(e);
+  }
+}

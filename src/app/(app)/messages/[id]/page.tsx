@@ -15,5 +15,5 @@ export default async function MessageThreadPage({ params }: { params: Promise<{ 
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const d = await loadSmsInbox({ contact: id });
   return <SmsInbox threads={d.threads} listError={d.listError} selectedKey={id} thread={d.thread} senderName={d.senderName}
-    templates={d.templates} lastName={d.lastName} canManageTemplates={can(me.roles, "dm.manage")} />;
+    templates={d.templates} lastName={d.lastName} canManageTemplates={can(me.roles, "dm.manage")} canReleaseOptOut={can(me.roles, "dm.manage")} />;
 }

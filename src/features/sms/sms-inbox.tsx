@@ -1,14 +1,17 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Ban, CheckCheck, Loader2, MessageCircle, PhoneCall, Send, Smartphone, UserRound } from "lucide-react";
+import { ArrowLeft, Ban, CheckCheck, Loader2, MessageCircle, PhoneCall, RotateCcw, Send, Smartphone, UserRound } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Field, Textarea } from "@/components/ui/input";
 import { EmptyState, ErrorState } from "@/components/states";
 import { createSupabaseBrowser } from "@/lib/supabase/client";
 import { fmtDateTime } from "@/lib/format";
 import { buildChatSms, SMS_BLOCK_LABEL, SMS_CHAT_MAX, smsSegments } from "@/lib/sms-chat";
-import { sendChatSms } from "@/server/domain/sms/actions";
+import { releaseOptOut, sendChatSms } from "@/server/domain/sms/actions";
 import { cn } from "@/lib/utils";
 import { personalize } from "@/lib/dm-email";
 import type { SmsTemplate } from "@/lib/sms-templates";
@@ -54,9 +57,11 @@ function usePoll(fn: () => void, sec: number) {
   }, [sec]);
 }
 
-export function SmsInbox({ threads: initial, selectedKey, thread, senderName, listError, templates = [], lastName = null, canManageTemplates = false }: {
+export function SmsInbox({ threads: initial, selectedKey, thread, senderName, listError, templates = [], lastName = null, canManageTemplates = false, canReleaseOptOut = false }: {
   threads: SmsThreadRow[]; selectedKey: string | null; thread: SmsThreadData | null; senderName: string; listError?: boolean;
   templates?: SmsTemplate[]; lastName?: string | null; canManageTemplates?: boolean;
+  /** 配信停止を解除できるか（管理者・PM。P2-DM-24） */
+  canReleaseOptOut?: boolean;
 }) {
   const [threads, setThreads] = useState(initial);
   const [view, setView] = useState<"all" | "unread" | "dm">("all");
@@ -135,7 +140,7 @@ export function SmsInbox({ threads: initial, selectedKey, thread, senderName, li
       <section className={cn("min-h-0 min-w-0 flex-1 flex-col bg-slate-50", selectedKey ? "flex" : "hidden md:flex")}>
         {thread && selectedKey ? (
           <SmsThread key={selectedKey} threadKey={selectedKey} initial={thread} senderName={senderName} onChanged={reload}
-            templates={templates} lastName={lastName} canManageTemplates={canManageTemplates} />
+            templates={templates} lastName={lastName} canManageTemplates={canManageTemplates} canReleaseOptOut={canReleaseOptOut} />
         ) : selectedKey ? (
           <div className="p-6"><ErrorState title="会話が見つかりません" description="一覧から選び直してください" action={<Link href="/messages" className="text-sm text-accent-blue underline">一覧に戻る</Link>} /></div>
         ) : (
@@ -190,9 +195,9 @@ function Bubble({ m }: { m: Extract<SmsMsg, { kind: "sms" }> }) {
 
 const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
-function SmsThread({ threadKey, initial, senderName, onChanged, templates, lastName, canManageTemplates }: {
+function SmsThread({ threadKey, initial, senderName, onChanged, templates, lastName, canManageTemplates, canReleaseOptOut }: {
   threadKey: string; initial: SmsThreadData; senderName: string; onChanged: () => void;
-  templates: SmsTemplate[]; lastName: string | null; canManageTemplates: boolean;
+  templates: SmsTemplate[]; lastName: string | null; canManageTemplates: boolean; canReleaseOptOut: boolean;
 }) {
   const [data, setData] = useState(initial);
   const [text, setText] = useState("");
@@ -275,9 +280,14 @@ function SmsThread({ threadKey, initial, senderName, onChanged, templates, lastN
 
       <div className="border-t border-border bg-white px-3 py-2.5 md:px-5">
         {blocked ? (
-          <p className="flex items-start gap-2 rounded-md bg-slate-100 px-3 py-2 text-sm text-slate-700" data-testid="sms-blocked">
-            <Ban className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden />{SMS_BLOCK_LABEL[blocked] ?? "このお客様には送れません"}
-          </p>
+          <div className="flex flex-wrap items-center gap-2 rounded-md bg-slate-100 px-3 py-2 text-sm text-slate-700" data-testid="sms-blocked">
+            <p className="flex min-w-0 flex-1 items-start gap-2">
+              <Ban className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden />{SMS_BLOCK_LABEL[blocked] ?? "このお客様には送れません"}
+            </p>
+            {blocked === "opted_out" && data.contactId && canReleaseOptOut ? (
+              <ReleaseOptOutButton contactId={data.contactId} name={data.name} onDone={async () => { await reload(); onChanged(); }} />
+            ) : null}
+          </div>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); send(); }}>
             {/* 定型文（P2-DM-19）：押すと {姓} を相手の姓にして入れる。入れたあとに直してから送れる */}
@@ -307,6 +317,46 @@ function SmsThread({ threadKey, initial, senderName, onChanged, templates, lastN
         {msg ? <p role="status" className={cn("mt-1.5 flex items-center gap-1 text-xs", msg.tone === "ok" ? "text-emerald-700" : "text-rose-700")}>
           {msg.tone === "ok" ? <Smartphone className="size-3.5" aria-hidden /> : null}{msg.text}</p> : null}
       </div>
+    </>
+  );
+}
+
+/** 配信停止を解除するボタン（P2-DM-24）。確認の画面で理由を入れてから解除する。記録は DB に残る */
+function ReleaseOptOutButton({ contactId, name, onDone }: { contactId: string; name: string; onDone: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("ご本人は停止を希望していない（返信の自動判定の誤り）");
+  const [pending, start] = useTransition();
+  return (
+    <>
+      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} data-testid="optout-release">
+        <RotateCcw aria-hidden />配信停止を解除
+      </Button>
+      <Dialog open={open} onOpenChange={(o) => !pending && setOpen(o)}>
+        <DialogContent title="配信停止を解除しますか？"
+          description={`${name} 様に、また SMS・メールの DM を送れるようになります。ご本人が「停止」を希望していないことを確かめてから解除してください。解除した人・日時・理由は記録に残ります。`}>
+          <form className="space-y-3" onSubmit={(e) => {
+            e.preventDefault();
+            if (!reason.trim() || pending) return;
+            start(async () => {
+              const r = await releaseOptOut({ contactId, reason });
+              if (!r.ok) return void toast.error(r.error);
+              toast.success(r.data.released > 0 ? "配信停止を解除しました" : "配信停止の記録はありませんでした");
+              setOpen(false);
+              await onDone();
+            });
+          }}>
+            <Field label="解除する理由" htmlFor="optout-reason">
+              <Textarea id="optout-reason" rows={2} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} required />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={pending}>やめる</Button>
+              <Button type="submit" disabled={!reason.trim() || pending} data-testid="optout-release-confirm">
+                {pending ? <Loader2 className="animate-spin" aria-hidden /> : <RotateCcw aria-hidden />}解除する
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
