@@ -39,7 +39,7 @@ const NOTE = "※年収アップを保証するものではありません。";
  */
 const THEME: Record<LpVariant, React.CSSProperties> = {
   1: { "--bg": "#f3f0e8", "--fg": "#141414", "--muted": "#5c5a54", "--accent": "#e2390f", "--accent-fg": "#ffffff", "--soft": "#e8e4d8", "--line": "#d5d0c2", "--sheet": "#faf8f3", "--head": "'LP Serif', 'Hiragino Mincho ProN', 'Yu Mincho', serif" } as React.CSSProperties,
-  // ③ 西島のイラスト入り（2026-12-11）：薄い空色×御納戸の○×予約表。色は lp-advisor.tsx の LP3_PALETTE
+  // ③ 西島の紹介入り（2026-12-11）：明るい灰×白、押せる所だけ青。色は lp-advisor.tsx の LP3_PALETTE
   3: { ...LP3_PALETTE } as React.CSSProperties,
   2: { "--bg": "#0c0c0b", "--fg": "#f4f4ef", "--muted": "#9d9d95", "--accent": "#d4ff3a", "--accent-fg": "#0c0c0b", "--soft": "#1a1a18", "--line": "#2b2b28", "--sheet": "#151513", "--head": "'LP Sans', 'Hiragino Sans', 'Noto Sans JP', sans-serif" } as React.CSSProperties,
 };
@@ -501,7 +501,7 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
 
       {/* 画面下に固定した申し込みボタン（いつでも押せる） */}
       {showCta && !sheet ? (
-        <div className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-[color:var(--line)]! px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5", v === 3 ? "lp3-rise border-[color:var(--rule)]! bg-[var(--paper)]" : "bg-[var(--bg)]")}>
+        <div className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-[color:var(--line)]! px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5", v === 3 ? "lp3-bar border-[color:var(--rule)]! bg-[var(--paper)]" : "bg-[var(--bg)]")}>
           <div className="mx-auto max-w-[480px]">
             {v === 3 ? (
               <button type="button" onClick={() => setSheet(true)} data-testid="lp-cta" aria-label={ADVISOR_CTA}
@@ -510,7 +510,7 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
                   <span className="block text-[clamp(15px,4.4vw,16.5px)] font-semibold leading-tight">無料キャリア面談を予約する</span>
                   <span className="mt-0.5 block truncate text-[11.5px] font-bold opacity-75 tabular-nums"><Suspense fallback="オンラインで30分"><FirstSlotLabel slots={slots} /></Suspense></span>
                 </span>
-                <span className="shrink-0 rounded-[10px] bg-[var(--paper)] px-3 py-2 text-[13px] font-bold text-[var(--teal)] max-[359px]:hidden">日時を選ぶ</span>
+                <span className="shrink-0 rounded-full bg-[var(--paper)] px-3 py-2 text-[13px] font-bold text-[var(--blue)] max-[359px]:hidden">日時を選ぶ</span>
               </button>
             ) : (
               <button type="button" onClick={() => setSheet(true)} className={cn(ctaClass, "lp-cta-fx")} data-testid="lp-cta">

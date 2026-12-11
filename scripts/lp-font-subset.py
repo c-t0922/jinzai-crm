@@ -14,12 +14,12 @@ TEXT = (
     "今の仕事が好きですか？それとも、慣れているだけですか？あなた専用面白い仕事は、年収アップの先にある。あなたの可能性を、一緒に見つけます。今のままでいいのか。一度だけ、確認してください。"
     "配信の停止ありがとうございます配信を停止しました承知しました面談の日時を選ぶご予約を承りました月日（）〜0123456789:,.・日月火水木金土約名万円"
 )
-# LP③ の見出し・○×表（Zen Maru Gothic 700）。lp-advisor.tsx の lp3-maru の文言を変えたらここも直す
-MARU = "その頑張り、年収に変えませんか。転職をすすめる面談ではありません。お話しするのは西島です予約から面談までよくある質問まずは30分、話してみませんか。西島の空き0123456789/:○×いま当日そのあと面談の日時を選ぶありがとうございます配信を停止しました承知しました月日（）〜金木水火土"
+# LP③ の見出し（Noto Sans JP 800）。lp-advisor.tsx の lp3-head の文言を変えたらここも直す
+GOTHIC = "あなたへその頑張りを、年収に。転職を、すすめない面談です。あなたの仕事の、どこが評価されているか。今の年収は、相場と比べて高いか低いか。今の会社で伸ばすか、外に出るか。お話しするのは、西島です。予約は、1分で終わります。よくある質問まずは30分、話してみませんか。0123456789面談の日時を選ぶありがとうございます配信を停止しました承知しました月日（）〜金木水火土"
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 VERSION = "v1"
 chars = "".join(sorted(set(TEXT)))
-for name, family, text in [("lp-serif", "Noto+Serif+JP:wght@900", chars), ("lp-sans", "Noto+Sans+JP:wght@900", chars), ("lp-num", "Anton", "0123456789,?"), ("lp-maru", "Zen+Maru+Gothic:wght@700", "".join(sorted(set(MARU))))]:
+for name, family, text in [("lp-serif", "Noto+Serif+JP:wght@900", chars), ("lp-sans", "Noto+Sans+JP:wght@900", chars), ("lp-num", "Anton", "0123456789,?"), ("lp-gothic", "Noto+Sans+JP:wght@800", "".join(sorted(set(GOTHIC))))]:
     url = f"https://fonts.googleapis.com/css2?family={family}&text={urllib.parse.quote(text)}"
     css = subprocess.run(["curl", "-s", "-A", UA, url], capture_output=True, text=True, check=True).stdout
     src = re.findall(r"url\((https://[^)]+)\)", css)[0]

@@ -138,40 +138,41 @@
 /* 常に動くものは別の層で描く（スクロール中も再描画しない） */
 .lp-marquee, .lp-spin, .lp-float { will-change: transform; }
 
-/* ---------- LP③（2026-12-11 作り直し：.claude/skills/frontend-design の手順で設計）----------
-   主役は西島の「○×の予約表」。薄い空色の地・藍墨の文字・御納戸の○・最短の○にだけ梔子色の蛍光ペン。
-   動きは読み込み時の 1 回だけ：見出しが1行ずつ → ○が時間順に灯る → 最短の○に線が引かれる → 予約ボタンが上がる。
-   transform と opacity だけ・JS なし（重くしない）。動きを減らす設定では最初から全部見える。 */
-@font-face { font-family: "LP Maru"; src: url("/lp/lp-maru.v1.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-.lp3-maru { font-family: var(--head); font-weight: 700; letter-spacing: 0.02em; }
+/* ---------- LP③（2026-12-11 作り直し：一流の製品ページの作法）----------
+   主役は本物の予約ウィジェット。明るい灰と白、黒い文字、押せる所だけ青。
+   動き：読み込み時に 1 回（見出し → ウィジェット → 空き時間が順に → 最短が 1 回光る → 下の予約ボタン）、
+   スクロールでは「30分で分かること」の行が読む位置で濃くなる（CSS のスクロール連動のみ、JS なし）。 */
+@font-face { font-family: "LP Gothic"; src: url("/lp/lp-gothic.v1.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+.lp3-head { font-family: var(--head); font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
 .lp3 h1, .lp3 h2 { text-wrap: balance; }
-.lp3-line { display: block; animation: lp3-in 0.62s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 110ms); }
-.lp3-face { animation: lp3-in 0.62s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.lp3-sheet { background: var(--paper); border: 1px solid var(--rule); border-radius: 16px; padding: 16px 16px 4px; }
-.lp3-chart th, .lp3-chart td { height: 48px; }
-.lp3-o { position: relative; display: inline-grid; place-items: center; width: 48px; height: 44px; border-radius: 12px; touch-action: manipulation; }
-.lp3-o-ring { display: block; width: 26px; height: 26px; border: 3px solid var(--teal); border-radius: 50%; background: var(--paper);
-  animation: lp3-pop 0.42s cubic-bezier(0.3, 1.4, 0.5, 1) both; animation-delay: calc(500ms + var(--i, 0) * 45ms); }
-.lp3-o:hover .lp3-o-ring, .lp3-o:active .lp3-o-ring { background: var(--teal-soft); }
-.lp3-o:active { transform: scale(0.94); }
-.lp3-o-first::before { content: ""; position: absolute; inset: 9px 0; z-index: 0; border-radius: 8px; background: var(--marker); transform-origin: 0 50%;
-  animation: lp3-mark 0.5s cubic-bezier(0.5, 0, 0.2, 1) both; animation-delay: 1.15s; }
-.lp3-o-first .lp3-o-ring { position: relative; z-index: 1; }
-.lp3-cta { display: flex; align-items: center; justify-content: center; min-height: 58px; border-radius: 14px; background: var(--teal); color: var(--paper); font-weight: 700; }
-.lp3-cta:hover { background: var(--teal-2); }
+.lp3-line { display: block; animation: lp3-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 120ms); }
+.lp3-widget { background: var(--paper); border-radius: 24px; padding: 20px 18px 10px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.04), 0 2px 4px rgb(0 0 0 / 0.04), 0 24px 48px -24px rgb(0 0 0 / 0.22); }
+.lp3-rise { animation: lp3-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: 0.38s; }
+.lp3-slot { min-height: 48px; border-radius: 12px; background: var(--blue-soft); color: var(--blue); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums;
+  animation: lp3-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(700ms + var(--i, 0) * 60ms); }
+.lp3-slot:hover { background: var(--blue); color: var(--paper); }
+.lp3-slot:active { transform: scale(0.96); background: var(--blue); color: var(--paper); }
+.lp3-slot-first { animation: lp3-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both, lp3-glow 1.2s ease-out 1.4s 1; animation-delay: 700ms, 1.4s; }
+.lp3-cta { display: flex; align-items: center; justify-content: center; min-height: 56px; border-radius: 999px; background: var(--blue); color: var(--paper); font-weight: 700; }
+.lp3-cta:hover { background: var(--blue-2); }
 .lp3-cta:active { transform: scale(0.98); }
-.lp3-rise { animation: lp3-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: 1.35s; }
+.lp3-bar { animation: lp3-up 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: 1.6s; }
+.lp3-scrub { color: var(--ink); }
+@supports (animation-timeline: view()) {
+  .lp3-scrub { animation: lp3-scrub linear both; animation-timeline: view(); animation-range: entry 20% cover 45%; }
+}
 .lp3-plus { position: relative; flex: none; width: 14px; height: 14px; transition: transform 0.2s ease; }
-.lp3-plus::before, .lp3-plus::after { content: ""; position: absolute; left: 0; top: 6px; width: 14px; height: 2px; border-radius: 1px; background: var(--teal); }
+.lp3-plus::before, .lp3-plus::after { content: ""; position: absolute; left: 0; top: 6px; width: 14px; height: 2px; border-radius: 1px; background: var(--muted); }
 .lp3-plus::after { transform: rotate(90deg); }
 details[open] .lp3-plus { transform: rotate(45deg); }
 .lp3 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .lp3 button:disabled { opacity: 0.5; cursor: not-allowed; }
-@keyframes lp3-in { from { transform: translateY(14px); opacity: 0; } }
-@keyframes lp3-pop { from { transform: scale(0.3); opacity: 0; } }
-@keyframes lp3-mark { from { transform: scaleX(0); } }
+@keyframes lp3-in { from { transform: translateY(16px); opacity: 0; } }
 @keyframes lp3-up { from { transform: translateY(110%); } }
+@keyframes lp3-glow { 0% { box-shadow: 0 0 0 0 rgb(0 102 204 / 0.45); } 100% { box-shadow: 0 0 0 14px rgb(0 102 204 / 0); } }
+@keyframes lp3-scrub { from { color: var(--faint); } }
 @media (prefers-reduced-motion: reduce) {
-  .lp3-line, .lp3-face, .lp3-o-ring, .lp3-o-first::before, .lp3-rise { animation: none; }
+  .lp3-line, .lp3-rise, .lp3-slot, .lp3-slot-first, .lp3-bar, .lp3-scrub { animation: none; }
   .lp3-plus { transition: none; }
 }
