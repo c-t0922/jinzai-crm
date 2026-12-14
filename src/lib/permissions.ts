@@ -16,6 +16,7 @@ export type Permission =
   | "dashboard.view"
   | "callcenter.use"
   | "contacts.view"
+  | "contacts.edit"
   | "contacts.viewAllPhones"
   | "contacts.export"
   | "contacts.bulk"
@@ -47,7 +48,9 @@ export function isViewOnly(roles: readonly Role[]) {
 const MATRIX: Record<Permission, Role[]> = {
   "dashboard.view": ["admin", "pm", "team_leader", "caller", "career_advisor", "executive", "advisor"],
   "callcenter.use": ["admin", "pm", "team_leader", "caller"],
-  "contacts.view": ["admin", "pm", "team_leader", "caller", "career_advisor"],
+  /** 最高顧問責任者は閲覧のみ（電話番号は伏せる。2026-12-14 社長決定） */
+  "contacts.view": ["admin", "pm", "team_leader", "caller", "career_advisor", "advisor"],
+  "contacts.edit": ["admin", "pm", "team_leader", "caller", "career_advisor"],
   "contacts.viewAllPhones": ["admin", "pm", "team_leader", "career_advisor"],
   "contacts.export": ["admin", "pm"],
   "contacts.bulk": ["admin", "pm", "team_leader"],

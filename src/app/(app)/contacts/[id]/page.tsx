@@ -72,7 +72,9 @@ export default async function ContactDetail({ params }: { params: Promise<{ id: 
                 <MessageCircle className="size-4" /> SMSのやり取り
               </Link>
             ) : null}
-            <ContactActions contactId={c.id} canConsent={can(me.roles, "admin.consents")} suppressed={c.is_suppressed} />
+            {can(me.roles, "contacts.edit") ? (
+              <ContactActions contactId={c.id} canConsent={can(me.roles, "admin.consents")} suppressed={c.is_suppressed} />
+            ) : <Badge tone="slate">閲覧のみ</Badge>}
           </>
         }
       />
@@ -84,6 +86,7 @@ export default async function ContactDetail({ params }: { params: Promise<{ id: 
               <dl className="grid grid-cols-[96px_1fr] gap-y-2 text-sm">
                 <dt className="text-slate-500">電話番号</dt>
                 <dd className="space-y-0.5">
+                  {!can(me.roles, "contacts.edit") && !(phones.data ?? []).length ? <span className="text-slate-500">非表示（閲覧のみ）</span> : null}
                   {(phones.data ?? []).map((p) => (
                     <div key={p.id} className="tabular">{fullPhone ? displayPhone(p.phone_e164) : maskPhone(p.phone_e164)} {!p.is_valid ? <Badge tone="rose">不通</Badge> : null}</div>
                   ))}

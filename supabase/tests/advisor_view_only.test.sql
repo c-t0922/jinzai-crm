@@ -1,6 +1,6 @@
 -- P1-AUTH-07 最高顧問責任者（advisor）は閲覧のみ（pgTAP）。前提：pnpm db:reset 済み（advisor@example.test）
 begin;
-select plan(13);
+select plan(17);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -24,7 +24,14 @@ select ok(jsonb_array_length(dm_campaign_stats(null)) >= 1, 'DM 配信の一覧�
 select lives_ok($$ select count(*) from revenues $$, '売上を見られる');
 
 -- 見られないもの：個人が分かるデータ
-select is((select count(*)::int from contacts), 0, '顧客（氏名・電話番号）は見えない');
+select ok((select count(*) from contacts) > 0, 'お客様一覧（氏名など）は見られる');
+select is((select count(*)::int from contact_phones), 0, '電話番号は見えない（DB で伏せる）');
+select ok((select count(*) from call_results) > 0, '架電結果の履歴は見られる');
+select throws_ok($$ select suppression_add((select id from contacts limit 1), 'other', 'x') $$, '42501', null, '架電禁止に登録できない');
+update contacts set tags = '{顧問テスト}';
+select set_config('role', 'postgres', true);
+select is((select count(*)::int from contacts where tags = '{顧問テスト}'), 0, 'お客様の情報を書き換えられない');
+select pg_temp.login('advisor@example.test');
 select throws_ok($$ select dm_responders('00000000-0000-0000-0000-0000000ad001', 10) $$, '42501', null, 'DM に反応した人の一覧は見られない');
 
 -- 変更できない
