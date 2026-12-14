@@ -64,7 +64,7 @@ export async function exportContacts(filter: unknown, reason: string): Promise<R
 
 export async function addSuppression(contactId: string, reason: string, note: string): Promise<R<null>> {
   try {
-    await authorize("contacts.view");
+    await authorize("contacts.edit");
     const supabase = await createSupabaseServer();
     const { error } = await supabase.rpc("suppression_add", {
       p_contact: z.uuid().parse(contactId),

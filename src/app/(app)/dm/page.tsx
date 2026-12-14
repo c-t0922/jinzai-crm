@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { MessageSquareReply, Plus } from "lucide-react";
 import { requireUser } from "@/server/auth/session";
+import { can } from "@/lib/permissions";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { PageBody, PageHeader } from "@/components/layout/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,7 +28,9 @@ export const metadata: Metadata = { title: "DM配信" };
 export const dynamic = "force-dynamic";
 
 export default async function DmPage() {
-  await requireUser("dm.manage");
+  const me = await requireUser("dm.view");
+  // 最高顧問責任者など閲覧のみの人には、配信ごとの集計だけを見せる（作成・設定・個人が分かる詳細は出さない）
+  if (!can(me.roles, "dm.manage")) return <DmViewOnly />;
   const supabase = await createSupabaseServer();
   const [{ data: rows, error }, { data: rule }, { data: today }] = await Promise.all([
     supabase.rpc("dm_campaign_stats", { p_campaign: null }),
@@ -166,6 +169,49 @@ export default async function DmPage() {
           <CardContent className="space-y-3">
             <p className="text-xs text-slate-500">広告・宣伝のメール・SMS には、法律（特定電子メール法）で送信者名・住所・問い合わせ先・配信停止の方法の表示が必要です。メールは末尾に自動で入り、SMS は送信者名と「停止と返信」を本文に、住所・問い合わせ先をリンク先に表示します。</p>
             <DmSettingsForm initial={settings} />
+          </CardContent>
+        </Card>
+      </PageBody>
+    </>
+  );
+}
+
+/** 閲覧のみ（最高顧問責任者）：配信一覧の数字だけ。詳細画面は反応した人の氏名が出るためリンクしない */
+async function DmViewOnly() {
+  const supabase = await createSupabaseServer();
+  const { data: rows, error } = await supabase.rpc("dm_campaign_stats", { p_campaign: null });
+  const list = (rows ?? []) as CampaignRow[];
+  return (
+    <>
+      <PageHeader title="DM配信（メール・SMS）" description="配信ごとの送信数と反応（閲覧のみ）" actions={<Badge tone="slate">閲覧のみ</Badge>} />
+      <PageBody>
+        <Card>
+          <CardHeader><CardTitle>配信一覧</CardTitle></CardHeader>
+          <CardContent className="p-0">
+            {error ? <ErrorState description="配信一覧を読み込めませんでした" /> : !list.length ? (
+              <EmptyState title="配信はまだありません" />
+            ) : (
+              <Table>
+                <THead><tr><TH>配信名</TH><TH>種類</TH><TH>状態</TH><TH className="text-right">対象者</TH><TH className="text-right">配信済み</TH><TH className="text-right">開封（ページ閲覧）</TH><TH className="text-right">開封率</TH><TH className="text-right">予約・電話希望</TH><TH className="text-right">反応率</TH><TH className="text-right">不要・配信停止</TH><TH>作成</TH></tr></THead>
+                <TBody>
+                  {list.map((c) => (
+                    <TR key={c.id}>
+                      <TD className="font-medium">{c.name}</TD>
+                      <TD>{c.channel === "sms" ? <Badge tone="violet">SMS</Badge> : <Badge>メール</Badge>}</TD>
+                      <TD><DmStatusBadge row={c} /></TD>
+                      <TD className="tabular text-right">{fmtNum(c.targetCount)}</TD>
+                      <TD className="tabular text-right">{fmtNum(c.sent)}</TD>
+                      <TD className="tabular text-right">{fmtNum(c.opened)}</TD>
+                      <TD className="tabular text-right">{fmtPct(ratio(c.opened, c.sent))}</TD>
+                      <TD className="tabular text-right font-semibold text-primary">{fmtNum(c.callWanted)}</TD>
+                      <TD className="tabular text-right">{fmtPct(ratio(c.callWanted, c.sent))}</TD>
+                      <TD className="tabular text-right">{fmtNum(c.optOut + c.notInterested)}</TD>
+                      <TD className="tabular text-xs">{fmtDateTime(c.createdAt)}</TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            )}
           </CardContent>
         </Card>
       </PageBody>
