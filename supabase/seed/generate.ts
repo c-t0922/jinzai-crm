@@ -38,6 +38,7 @@ const USERS: SeedUser[] = [
   { key: "admin", name: "管理 太郎", email: "admin@example.test", roles: ["admin"] },
   { key: "pm", name: "事業 花子", email: "pm@example.test", roles: ["pm"] },
   { key: "exec", name: "経営 一郎", email: "exec@example.test", roles: ["executive"] },
+  { key: "advisor", name: "顧問 一男", email: "advisor@example.test", roles: ["advisor"] },
   { key: "tl1", name: "主任 健太", email: "tl1@example.test", roles: ["team_leader", "caller"], team: "t1", leader: true },
   { key: "tl2", name: "主任 美咲", email: "tl2@example.test", roles: ["team_leader", "caller"], team: "t2", leader: true },
   ...Array.from({ length: 10 }, (_, i) => ({

@@ -8,7 +8,7 @@ import { fmtNum, fmtPct, ratio } from "@/lib/format";
 import { EmptyState } from "@/components/states";
 
 export function viewOf(me: Me) {
-  const full = me.roles.some((r) => r === "admin" || r === "pm" || r === "executive");
+  const full = me.roles.some((r) => r === "admin" || r === "pm" || r === "executive" || r === "advisor");
   const leader = me.roles.includes("team_leader");
   return { full, leader, personal: !full && !leader };
 }

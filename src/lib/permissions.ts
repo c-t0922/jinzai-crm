@@ -1,5 +1,5 @@
 /** 権限定義（docs/06_permission_matrix.md）。画面・API で同じ定義を使う。DB は RLS / RPC で再チェックする。 */
-export const ROLES = ["admin", "pm", "team_leader", "caller", "career_advisor", "executive"] as const;
+export const ROLES = ["admin", "pm", "team_leader", "caller", "career_advisor", "executive", "advisor"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -9,6 +9,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   caller: "架電担当者",
   career_advisor: "キャリアアドバイザー",
   executive: "経営陣",
+  advisor: "最高顧問責任者",
 };
 
 export type Permission =
@@ -35,10 +36,16 @@ export type Permission =
   | "admin.audit"
   | "suppression.release"
   | "consent.bulk"
-  | "dm.manage";
+  | "dm.manage"
+  | "dm.view";
+
+/** 閲覧だけのロール（何も変更できない）。画面で「閲覧のみ」と表示する */
+export function isViewOnly(roles: readonly Role[]) {
+  return roles.length > 0 && roles.every((r) => r === "executive" || r === "advisor");
+}
 
 const MATRIX: Record<Permission, Role[]> = {
-  "dashboard.view": ["admin", "pm", "team_leader", "caller", "career_advisor", "executive"],
+  "dashboard.view": ["admin", "pm", "team_leader", "caller", "career_advisor", "executive", "advisor"],
   "callcenter.use": ["admin", "pm", "team_leader", "caller"],
   "contacts.view": ["admin", "pm", "team_leader", "caller", "career_advisor"],
   "contacts.viewAllPhones": ["admin", "pm", "team_leader", "career_advisor"],
@@ -47,9 +54,9 @@ const MATRIX: Record<Permission, Role[]> = {
   "calllists.manage": ["admin", "pm", "team_leader"],
   "appointments.view": ["admin", "pm", "team_leader", "caller", "career_advisor"],
   "talent.view": ["admin", "pm", "career_advisor"],
-  "revenue.view": ["admin", "pm", "career_advisor", "executive"],
-  "analytics.view": ["admin", "pm", "team_leader", "caller", "career_advisor", "executive"],
-  "analytics.segments": ["admin", "pm", "executive"],
+  "revenue.view": ["admin", "pm", "career_advisor", "executive", "advisor"],
+  "analytics.view": ["admin", "pm", "team_leader", "caller", "career_advisor", "executive", "advisor"],
+  "analytics.segments": ["admin", "pm", "executive", "advisor"],
   "admin.view": ["admin", "pm"],
   "admin.users": ["admin"],
   "admin.integrations": ["admin"],
@@ -62,6 +69,8 @@ const MATRIX: Record<Permission, Role[]> = {
   "suppression.release": ["admin"],
   "consent.bulk": ["admin"],
   "dm.manage": ["admin", "pm"],
+  /** DM 配信の一覧（集計のみ）を見る。最高顧問責任者は閲覧のみ（2026-12-14） */
+  "dm.view": ["admin", "pm", "advisor"],
 };
 
 export function can(roles: readonly Role[], perm: Permission) {

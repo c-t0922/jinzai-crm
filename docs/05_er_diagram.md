@@ -59,7 +59,7 @@ erDiagram
 | テーブル | 主要列 | 制約・インデックス |
 |---|---|---|
 | users | auth_user_id(FK auth.users), name, email, status(active/suspended), last_login_at | UNIQUE(auth_user_id), UNIQUE(email) |
-| user_roles★ | user_id, role(enum: admin/pm/team_leader/caller/career_advisor/executive) | UNIQUE(user_id, role) |
+| user_roles★ | user_id, role(enum: admin/pm/team_leader/caller/career_advisor/executive/advisor) | UNIQUE(user_id, role) |
 | teams | name, base_location(拠点), parent_team_id | 拠点・階層に対応 |
 | team_members★ | team_id, user_id, is_leader | UNIQUE(team_id, user_id) |
 

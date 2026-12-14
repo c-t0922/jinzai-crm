@@ -4,7 +4,7 @@ import { DropdownMenu } from "radix-ui";
 import { Bell, LogOut } from "lucide-react";
 import Link from "next/link";
 import { signOut } from "@/app/(auth)/login/actions";
-import { ROLE_LABEL, type Role } from "@/lib/permissions";
+import { isViewOnly, ROLE_LABEL, type Role } from "@/lib/permissions";
 
 export function UserMenu({ name, roles, unread }: { name: string; roles: Role[]; unread: number }) {
   return (
@@ -18,7 +18,7 @@ export function UserMenu({ name, roles, unread }: { name: string; roles: Role[];
           <span className="grid size-7 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{name.slice(0, 1)}</span>
           <span className="hidden text-left sm:block">
             <span className="block text-[13px] font-medium leading-tight">{name}</span>
-            <span className="block text-[11px] leading-tight text-slate-500">{roles.map((r) => ROLE_LABEL[r]).join("・")}</span>
+            <span className="block text-[11px] leading-tight text-slate-500">{roles.map((r) => ROLE_LABEL[r]).join("・")}{isViewOnly(roles) ? "（閲覧のみ）" : ""}</span>
           </span>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>

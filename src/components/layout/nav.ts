@@ -23,7 +23,7 @@ export const NAV: NavGroup[] = [
     label: "DM",
     items: [
       { href: "/dm-live", label: "DMの反応", icon: "BellRing", perm: "callcenter.use" },
-      { href: "/dm", label: "DM配信（メール・SMS）", icon: "Mail", perm: "dm.manage" },
+      { href: "/dm", label: "DM配信（メール・SMS）", icon: "Mail", perm: "dm.view" },
       // DM を送った人との個別のやり取り（P2-DM-18）
       { href: "/messages", label: "SMSのやり取り", icon: "MessageCircle", perm: "callcenter.use" },
     ],
