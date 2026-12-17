@@ -13,6 +13,8 @@ export const NAV: NavGroup[] = [
     label: "メイン",
     items: [
       { href: "/dashboard", label: "ホーム", icon: "LayoutDashboard", perm: "dashboard.view" },
+      // 朝のスカウトSMSを送った人の架電リスト（P1-SCOUT。指示書 11 章「本日の架電」）
+      { href: "/today", label: "本日の架電", icon: "PhoneForwarded", perm: "callcenter.use" },
       { href: "/call-center", label: "架電センター", icon: "PhoneCall", perm: "callcenter.use" },
       { href: "/contacts", label: "顧客一覧", icon: "Users", perm: "contacts.view" },
       { href: "/call-lists", label: "架電リスト管理", icon: "ListChecks", perm: "calllists.manage" },
@@ -24,6 +26,8 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/dm-live", label: "DMの反応", icon: "BellRing", perm: "callcenter.use" },
       { href: "/dm", label: "DM配信（メール・SMS）", icon: "Mail", perm: "dm.manage" },
+      // 毎朝のスカウトSMSの自動配信（P1-SCOUT-06）
+      { href: "/sms", label: "SMS管理（自動配信）", icon: "Send", perm: "scout.view" },
       // DM を送った人との個別のやり取り（P2-DM-18）
       { href: "/messages", label: "SMSのやり取り", icon: "MessageCircle", perm: "callcenter.use" },
     ],
@@ -126,6 +130,7 @@ export function applyNavLayout(layout: unknown): NavGroup[] {
 /** スマートフォン下部のタブ（権限で絞り、先頭から最大 4 つ＋「メニュー」） */
 export const MOBILE_TABS: NavItem[] = [
   { href: "/dashboard", label: "ホーム", icon: "LayoutDashboard", perm: "dashboard.view" },
+  { href: "/today", label: "本日", icon: "PhoneForwarded", perm: "callcenter.use" },
   { href: "/call-center", label: "架電", icon: "PhoneCall", perm: "callcenter.use" },
   { href: "/contacts", label: "顧客", icon: "Users", perm: "contacts.view" },
   { href: "/appointments", label: "アポ", icon: "CalendarCheck", perm: "appointments.view" },

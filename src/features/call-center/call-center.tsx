@@ -19,15 +19,16 @@ import {
   endCall, getQueue, getSidePanel, heartbeat, nextContact, openContact, releaseContact, reportCallStatus, saveDraft, saveResult, startCall, todayStats,
   type ContactCard,
 } from "@/server/domain/calls/actions";
+import { VOICEMAIL_BLOCK_LABEL } from "@/lib/voicemail-labels";
 import { ManualDevice, MockDevice, type CallDevice, type DeviceStatus } from "./mock-device";
 import { clearLocalDraft, pushPending, readLocalDraft, readPending, writeLocalDraft, writePending } from "./pending-queue";
 
 type QueueItem = {
   id: string; name: string; area: string | null; queueState: string; nextCallAt: string | null; callCount: number;
-  lastCallResult: string | null; rank: number; source: string; lockedByOther: boolean;
+  lastCallResult: string | null; rank: number; source: string; lockedByOther: boolean; scoutRank?: string; openCount?: number;
 };
 type Queue = { items: QueueItem[]; counts: Record<string, number> };
-type Tab = "today" | "recall" | "new" | "untouched";
+type Tab = "today" | "recall" | "new" | "untouched" | "scout";
 type CallState = {
   callLogId: string; status: "dialing" | DeviceStatus; startedAt: number; answeredAt: number | null; endedAt: number | null;
   displayNumber: string; isDemo: boolean; muted: boolean;
@@ -47,6 +48,10 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "new", label: "新規反響" },
   { key: "untouched", label: "未対応" },
 ];
+
+/** 本日の架電（朝のスカウトSMS）から来たときの左のタブ（P1-SCOUT-05） */
+const SCOUT_TAB: { key: Tab; label: string } = { key: "scout", label: "本日の架電" };
+const SCOUT_RANK_TONE: Record<string, string> = { S: "bg-rose-600 text-white", A: "bg-amber-500 text-white", B: "bg-sky-600 text-white", C: "bg-slate-200 text-slate-700" };
 
 const ACTION_LABEL: Record<string, string> = {
   recall: "再架電を予約しました",
@@ -82,10 +87,14 @@ export function CallCenter(props: {
   initialContactId?: string;
   userName: string;
   memoTemplates?: string[];
+  /** 本日の架電から開いたとき：次の顧客をこの一覧の優先順（S→A→B→C）で出す */
+  scoutView?: string;
 }) {
-  const { masters, scripts, advisors, isDemo } = props;
+  const { masters, scripts, advisors, isDemo, scoutView } = props;
+  const tabs = useMemo(() => (scoutView ? [SCOUT_TAB, ...TABS] : TABS), [scoutView]);
+  const tabArg = useCallback((t: Tab) => (t === "scout" ? `scout:${scoutView ?? "today"}` : t), [scoutView]);
   const manual = props.ctiMode === "manual";
-  const [tab, setTab] = useState<Tab>("today");
+  const [tab, setTab] = useState<Tab>(props.scoutView ? "scout" : "today");
   const [queue, setQueue] = useState<Queue | null>(null);
   const [queueError, setQueueError] = useState(false);
   const [contact, setContact] = useState<ContactCard | null>(null);
@@ -135,25 +144,25 @@ export function CallCenter(props: {
 
   // ---------- データ取得 ----------
   const loadQueue = useCallback(async (t: Tab) => {
-    const r = await getQueue(t);
+    const r = await getQueue(tabArg(t));
     if (r.ok) {
       setQueue(r.data as Queue);
       setQueueError(false);
     } else setQueueError(true);
-  }, []);
+  }, [tabArg]);
   const loadStats = useCallback(async () => {
     const r = await todayStats();
     if (r.ok) setStats(r.data);
   }, []);
   /** キューと実績を 1 回の通信で更新 */
   const loadSide = useCallback(async (t: Tab) => {
-    const r = await getSidePanel(t);
+    const r = await getSidePanel(tabArg(t));
     if (r.ok) {
       setQueue(r.data.queue as Queue);
       setQueueError(false);
       setStats(r.data.stats);
     } else setQueueError(true);
-  }, []);
+  }, [tabArg]);
 
   const resetForContact = useCallback((c: ContactCard | null) => {
     setCall(null);
@@ -173,7 +182,7 @@ export function CallCenter(props: {
     async (skip?: string | null) => {
       const seq = ++loadSeq.current;
       setLoadingContact(true);
-      const r = await nextContact(skip ?? null);
+      const r = await nextContact(skip ?? null, scoutView ?? null);
       if (seq !== loadSeq.current) return;
       setLoadingContact(false);
       if (!r.ok) {
@@ -185,7 +194,7 @@ export function CallCenter(props: {
       setNoMore(!r.data.contact);
       resetForContact(r.data.contact);
     },
-    [resetForContact],
+    [resetForContact, scoutView],
   );
 
   const open = useCallback(
@@ -438,6 +447,11 @@ export function CallCenter(props: {
         const a = res.data.actions[0];
         toast.success(`${m?.label ?? "結果"}で保存しました`, { description: a ? `${ACTION_LABEL[a.type] ?? ""}${a.at ? `（次回 ${fmtDateTime(a.at)}）` : ""}` : undefined, duration: 2500 });
       }
+      // 留守電：専用SMSを自動で送った結果（P1-SCOUT-07）
+      const vm = res.data.voicemailSms;
+      if (vm?.status === "sent") toast.success(vm.live ? "留守電SMSを送信しました" : "留守電SMSを送信しました（テストモード：実際には送っていません）", { icon: <MessageCircle className="size-4 text-emerald-600" /> });
+      else if (vm?.status === "blocked") toast.info(`留守電SMS：${VOICEMAIL_BLOCK_LABEL[vm.reason] ?? "送っていません"}`);
+      else if (vm?.status === "failed") toast.error("留守電SMSを送れませんでした（端末のアプリ・通信を確認してください）。結果は保存済みです");
     }
     // 次の顧客を最優先で表示し、キューと実績はその後に 1 回でまとめて更新する
     await loadNext(contact.id);
@@ -562,8 +576,8 @@ export function CallCenter(props: {
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[240px_minmax(0,1fr)_360px] lg:overflow-hidden">
         {/* 左：キュー */}
         <section aria-label="架電リスト" className="hidden min-h-0 flex-col border-r border-border bg-white lg:flex">
-          <div className="grid grid-cols-4 border-b border-border text-xs">
-            {TABS.map((t) => (
+          <div className={cn("grid border-b border-border text-xs", tabs.length === 5 ? "grid-cols-5" : "grid-cols-4")}>
+            {tabs.map((t) => (
               <button
                 key={t.key}
                 type="button"
@@ -572,7 +586,7 @@ export function CallCenter(props: {
                 aria-pressed={tab === t.key}
               >
                 {t.label}
-                <span className="tabular text-[11px]">{queue?.counts?.[t.key] ?? "—"}</span>
+                <span className="tabular text-[11px]">{tab === t.key || t.key !== "scout" ? (queue?.counts?.[t.key] ?? "—") : "—"}</span>
               </button>
             ))}
           </div>
@@ -603,8 +617,11 @@ export function CallCenter(props: {
                     )}
                   >
                     <span className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[13px] font-medium">{q.name}</span>
-                      {q.lockedByOther ? <Badge tone="slate">対応中</Badge> : q.source === "lp" && q.callCount === 0 ? <Badge tone="blue">新規</Badge> : null}
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        {q.scoutRank ? <span className={cn("grid size-5 shrink-0 place-items-center rounded text-[11px] font-bold", SCOUT_RANK_TONE[q.scoutRank] ?? "bg-slate-100 text-slate-400")}>{q.scoutRank === "X" ? "外" : q.scoutRank}</span> : null}
+                        <span className="truncate text-[13px] font-medium">{q.name}</span>
+                      </span>
+                      {q.lockedByOther ? <Badge tone="slate">対応中</Badge> : q.openCount ? <Badge tone="blue">LP{q.openCount}回</Badge> : q.source === "lp" && q.callCount === 0 ? <Badge tone="blue">新規</Badge> : null}
                     </span>
                     <span className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
                       <span>{q.area ?? "—"} ・ {q.callCount}回</span>

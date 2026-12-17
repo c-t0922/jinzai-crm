@@ -1,10 +1,10 @@
 "use client";
-import { Suspense, use, useEffect, useRef, useState, useTransition } from "react";
+import { Suspense, use, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, CalendarCheck2, Check, Loader2, Phone, Video, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PREFERRED_TIME_LABEL } from "@/lib/dm-email";
-import { bookSlot, markOpened, submitReply } from "./actions";
+import { bookSlot, submitReply, trackLp } from "./actions";
 import { preload } from "react-dom";
 import "./lp-motion.css";
 
@@ -290,11 +290,32 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
     return () => { io.disconnect(); pause.disconnect(); };
   }, [v, done, mode]);
 
+  // 開封＝ページが画面に表示されて 0.8 秒経ったとき（裏で読み込まれただけ・先読みは数えない。P1-SCOUT-04）
   useEffect(() => {
     if (opened.current || demo) return;
-    opened.current = true;
-    void markOpened(token);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const arm = () => {
+      if (document.visibilityState !== "visible" || timer || opened.current) return;
+      timer = setTimeout(() => { opened.current = true; void trackLp({ token, event: "view" }); }, 800);
+    };
+    const onVis = () => {
+      if (document.visibilityState !== "visible" && timer && !opened.current) { clearTimeout(timer); timer = null; }
+      else arm();
+    };
+    arm();
+    document.addEventListener("visibilitychange", onVis);
+    return () => { document.removeEventListener("visibilitychange", onVis); if (timer) clearTimeout(timer); };
   }, [token, demo]);
+
+  // 行動の記録（ボタン・予約の入力開始）。架電の優先順位に使う。1 回だけ
+  const tracked = useRef(new Set<string>());
+  const track = useCallback((event: "cta_click" | "form_start" | "form_submit") => {
+    if (demo || tracked.current.has(event)) return;
+    tracked.current.add(event);
+    void trackLp({ token, event });
+  }, [token, demo]);
+  useEffect(() => { if (sheet) track("cta_click"); }, [sheet, track]);
+  useEffect(() => { if (slot) track("form_start"); }, [slot, track]);
 
   // シートを開いている間は後ろのページを動かさない
   useEffect(() => {
@@ -307,6 +328,7 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
   }, [sheet]);
 
   const finishBooked = (at: string) => {
+    track("form_submit");
     setBookedAt(at); setDone("booked"); setSlot(null); setSheet(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -328,7 +350,7 @@ export function MobileLp({ variant, token, view, slots, initialMode = "reply", d
   const send = (response: "call_wanted" | "not_interested" | "opt_out") => start(async () => {
     setError(null);
     const r = demo ? { ok: true } : await submitReply({ token, response, preferred: response === "call_wanted" ? preferred : null });
-    if (r.ok) { setDone(response); setBookedAt(null); setSheet(false); window.scrollTo({ top: 0 }); }
+    if (r.ok) { if (response === "call_wanted") track("form_submit"); setDone(response); setBookedAt(null); setSheet(false); window.scrollTo({ top: 0 }); }
     else setError("うまく受け付けられませんでした。時間をおいてもう一度お試しください。");
   });
 

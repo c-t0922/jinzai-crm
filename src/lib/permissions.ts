@@ -35,7 +35,9 @@ export type Permission =
   | "admin.audit"
   | "suppression.release"
   | "consent.bulk"
-  | "dm.manage";
+  | "dm.manage"
+  | "scout.view"
+  | "scout.manage";
 
 const MATRIX: Record<Permission, Role[]> = {
   "dashboard.view": ["admin", "pm", "team_leader", "caller", "career_advisor", "executive"],
@@ -62,6 +64,9 @@ const MATRIX: Record<Permission, Role[]> = {
   "suppression.release": ["admin"],
   "consent.bulk": ["admin"],
   "dm.manage": ["admin", "pm"],
+  // 朝のスカウトSMS（P1-SCOUT）。状況・履歴を見るのは管理者・PM、本番配信の開始・件数・設定の変更は管理者だけ（指示書 23 章）
+  "scout.view": ["admin", "pm"],
+  "scout.manage": ["admin"],
 };
 
 export function can(roles: readonly Role[], perm: Permission) {

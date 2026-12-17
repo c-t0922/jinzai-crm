@@ -2,7 +2,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "iegao-jinzai-crm",
-  "main": ".open-next/worker.js",
+  // cf-worker.ts は .open-next/worker.js を包み、Cron（1 分ごと）で朝のスカウトSMSの自動配信を呼ぶ（P1-SCOUT-02）
+  "main": "cf-worker.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
@@ -16,5 +17,7 @@
   "observability": { "enabled": true },
   // 日本からのアクセスが海外の拠点（例：シアトル）で処理されることがあるため、
   // DB（Supabase）に近い場所で動かして、1 回ごとの DB との往復を短くする（無料プランで使える）
-  "placement": { "mode": "smart" }
+  "placement": { "mode": "smart" },
+  // 朝のスカウトSMSの自動配信。時刻・曜日の判断は DB の設定（管理画面）で行うため、ここは常に 1 分ごと（UTC）
+  "triggers": { "crons": ["* * * * *"] }
 }

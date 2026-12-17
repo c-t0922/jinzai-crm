@@ -10,6 +10,7 @@ import { getCtiProvider } from "@/server/integrations/cti";
 import { saveResultSchema, type SaveResultInput } from "@/lib/call-result";
 import { can } from "@/lib/permissions";
 import { displayPhone, maskPhone } from "@/lib/format";
+import { sendVoicemailSms, type VoicemailSmsResult } from "@/server/domain/scout/voicemail";
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string; reason?: string; field?: string; callLogId?: string };
 
@@ -75,10 +76,26 @@ async function readAuthorized<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 const tabSchema = z.enum(["today", "recall", "new", "untouched"]);
+const scoutTabSchema = z.string().regex(/^scout:(today|backlog|recall|callback|interview|diagnosis)$/);
+type ScoutRow = { contactId: string; name: string; area: string | null; callState: string; nextCallAt: string | null; callCount: number; lastResult: string | null; rank: string; lockedByOther: boolean; openCount: number };
 type Stats = { calls: number; connects: number; appointments: number; goalAppointments: number | null; monthAppointments: number };
 
 async function rpcQueue(tab: string) {
   const supabase = await createSupabaseServer();
+  // 本日の架電（朝のスカウトSMS）の優先順をそのまま左の一覧に出す（P1-SCOUT-05）
+  if (tab.startsWith("scout:")) {
+    const view = scoutTabSchema.parse(tab).slice(6);
+    const { data, error } = await supabase.rpc("scout_today", { p_view: view, p_date: null });
+    if (error) throw new Error(error.message);
+    const rows = ((data as { items: ScoutRow[] }).items ?? []).filter((r) => r.callState === "untouched" || r.callState === "recall");
+    return {
+      items: rows.slice(0, 200).map((r, i) => ({
+        id: r.contactId, name: r.name, area: r.area, queueState: r.callState, nextCallAt: r.nextCallAt, callCount: r.callCount,
+        lastCallResult: r.lastResult, rank: i, source: "scout", lockedByOther: r.lockedByOther, scoutRank: r.rank, openCount: r.openCount,
+      })),
+      counts: { scout: rows.length, total: rows.length },
+    };
+  }
   const { data, error } = await supabase.rpc("cc_queue", { p_tab: tabSchema.parse(tab), p_limit: 100 });
   if (error) throw new Error(error.message);
   return data as unknown;
@@ -108,11 +125,16 @@ export async function getSidePanel(tab: string): Promise<ActionResult<{ queue: u
   }
 }
 
-export async function nextContact(skipId?: string | null): Promise<ActionResult<{ contact: ContactCard | null; lockExpiresAt?: string }>> {
+const scoutViewSchema = z.enum(["today", "backlog", "recall", "callback", "interview", "diagnosis"]);
+
+/** 次の顧客。scoutView を渡すと「本日の架電」の優先順位（S→A→B→C）で取る（P1-SCOUT-05） */
+export async function nextContact(skipId?: string | null, scoutView?: string | null): Promise<ActionResult<{ contact: ContactCard | null; lockExpiresAt?: string }>> {
   try {
     const me = await authorize("callcenter.use");
     const supabase = await createSupabaseServer();
-    const { data, error } = await supabase.rpc("cc_next", { p_skip: skipId ?? null });
+    const { data, error } = scoutView
+      ? await supabase.rpc("cc_next_scout", { p_skip: skipId ?? null, p_view: scoutViewSchema.parse(scoutView) })
+      : await supabase.rpc("cc_next", { p_skip: skipId ?? null });
     if (error) throw new Error(error.message);
     return { ok: true, data: { contact: await toCard(data.contact, can(me.roles, "contacts.viewAllPhones")), lockExpiresAt: data.lockExpiresAt } };
   } catch (e) {
@@ -208,9 +230,9 @@ export async function reportCallStatus(callLogId: string, status: string): Promi
   }
 }
 
-export async function saveResult(input: SaveResultInput): Promise<ActionResult<{ actions: { type: string; at?: string; appointmentId?: string }[] }>> {
+export async function saveResult(input: SaveResultInput): Promise<ActionResult<{ actions: { type: string; at?: string; appointmentId?: string }[]; voicemailSms?: VoicemailSmsResult }>> {
   try {
-    await authorize("callcenter.use");
+    const me = await authorize("callcenter.use");
     const parsed = saveResultSchema.safeParse(input);
     if (!parsed.success) return { ok: false, error: "VALIDATION_ERROR", field: String(parsed.error.issues[0]?.path?.[0] ?? "") };
     const p = parsed.data;
@@ -230,7 +252,18 @@ export async function saveResult(input: SaveResultInput): Promise<ActionResult<{
     });
     if (error) throw new Error(error.message);
     if (data.error) return { ok: false, error: data.error, field: data.field };
-    return { ok: true, data: { actions: data.actions } };
+    // 留守電：専用の SMS を自動で送る（指示書 13 章。発信した架電だけ。結果の保存は送信の成否に関係なく完了している）
+    let voicemailSms: VoicemailSmsResult | undefined;
+    if (p.callLogId) {
+      try {
+        voicemailSms = await sendVoicemailSms(supabase, { contactId: p.contactId, callLogId: p.callLogId, resultCode: p.resultCode, callerName: me.name });
+      } catch (e) {
+        console.error("[voicemail-sms] failed", (e instanceof Error ? e.message : String(e)).slice(0, 80));
+        voicemailSms = { status: "failed", reason: "server" };
+      }
+      if (voicemailSms.status === "skipped") voicemailSms = undefined;
+    }
+    return { ok: true, data: { actions: data.actions, voicemailSms } };
   } catch (e) {
     return wrapError(e);
   }

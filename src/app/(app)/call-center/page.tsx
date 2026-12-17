@@ -7,7 +7,7 @@ import type { ResultMaster } from "@/lib/call-result";
 
 export const metadata: Metadata = { title: "架電センター" };
 
-export default async function CallCenterPage({ searchParams }: { searchParams: Promise<{ contact?: string }> }) {
+export default async function CallCenterPage({ searchParams }: { searchParams: Promise<{ contact?: string; scout?: string }> }) {
   const me = await requireUser("callcenter.use");
   const sp = await searchParams;
   const supabase = await createSupabaseServer();
@@ -35,6 +35,7 @@ export default async function CallCenterPage({ searchParams }: { searchParams: P
       callingHours={rule("calling_hours") as { enforce: boolean; days: number[]; start: string; end: string } | undefined}
       memoTemplates={Array.isArray(memo) ? memo.filter((x): x is string => typeof x === "string").slice(0, 12) : []}
       initialContactId={sp.contact}
+      scoutView={sp.scout && /^(today|backlog|recall|callback|interview|diagnosis)$/.test(sp.scout) ? sp.scout : undefined}
       userName={me.name}
     />
   );
