@@ -23,5 +23,6 @@
 | 17 | [UI・UX 改善（2026-11-30）](17_ux_improvement.md) | 問題点、改善後の画面構成・動線、デザインの決まり、改善前後の比較 |
 | 18 | [DM の予約を Google カレンダーへ](18_google_calendar.md) | Apps Script の設定手順・コード、空き時間だけを予約枠に出す設定 |
 | 19 | [KPI を毎晩スプレッドシートへ](19_kpi_spreadsheet.md) | 書き出す項目と定義、設定手順（約 5 分）、止め方 |
+| 20 | [朝のスカウトSMSの自動配信・本日の架電](20_scout_sms.md) | 流れ、定期実行（Cloudflare / Xserver）、テストモード、送れる量、権限 |
 
 プロジェクト全体のルール・禁止事項はリポジトリ直下の [CLAUDE.md](../CLAUDE.md) を参照。

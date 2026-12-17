@@ -1,6 +1,6 @@
 -- P2-DM-19 SMS の定型文（pgTAP）。前提：pnpm db:reset 済み
 begin;
-select plan(10);
+select plan(12);
 
 create or replace function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare aid uuid;
@@ -16,14 +16,14 @@ select is((select relrowsecurity from pg_class where oid = 'public.sms_templates
 
 -- 最初の定型文（AB テストの A・B）が入っている
 select pg_temp.login('caller01@example.test');
-select is((select count(*)::int from sms_templates where body like '{姓}様、%'), 2, '架電担当も定型文を読める（最初の A・B）');
+select is((select count(*)::int from sms_templates where purpose = 'dm' and body like '{姓}様、%'), 2, '架電担当も定型文を読める（最初の A・B）');
 
 -- 架電担当は追加・変更・削除できない
 select throws_ok($$ insert into sms_templates(label, body) values ('勝手に', '{姓}様') $$, '42501', null, '架電担当は追加できない');
 update sms_templates set body = '書き換え' where label like 'A%';
 select is((select count(*)::int from sms_templates where body = '書き換え'), 0, '架電担当は変更できない');
 delete from sms_templates;
-select is((select count(*)::int from sms_templates), 2, '架電担当は削除できない');
+select is((select count(*)::int from sms_templates where purpose = 'dm'), 2, '架電担当は削除できない');
 
 -- PM は追加・変更・削除できる
 select pg_temp.login('pm@example.test');
@@ -35,6 +35,10 @@ select is((select count(*)::int from sms_templates where label = 'C'), 0, 'PM �
 
 -- 空の本文・長すぎる本文は入れられない
 select throws_ok($$ insert into sms_templates(label, body) values ('空', '  ') $$, '23514', null, '空の本文は保存できない');
+-- 朝の自動配信・留守電の文面（P1-SCOUT-01）は管理者だけが変更できる
+select throws_ok($$ insert into sms_templates(label, body, purpose) values ('勝手なスカウト', '{姓}様 {URL}', 'scout') $$, '42501', null, 'PM はスカウトの文面を追加できない');
+update sms_templates set body = '書き換え' where purpose = 'voicemail';
+select is((select count(*)::int from sms_templates where purpose = 'voicemail' and body = '書き換え'), 0, 'PM は留守電の文面を変更できない');
 
 select * from finish();
 rollback;

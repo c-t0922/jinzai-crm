@@ -124,6 +124,13 @@ erDiagram
 | sms_messages | contact_id(登録のない番号は null), phone_hash, phone_tail(登録のない番号の末尾4桁のみ), direction(in/out), body, device_key, status(received/sending/sent/failed), external_id(受信は UNIQUE), idempotency_key(UNIQUE), sent_by, read_at | SMS の個別のやり取り（P2-DM-18）。RLS：管理者・PM は全件、架電担当・TL は担当の顧客のみ読める。書き込みは関数経由のみ |
 | sms_templates | label, body({姓} 可・300字まで), sort_order, lp_variant(このパターンで送った人の専用ページ), created_by | SMS の定型文（P2-DM-19）。DM 配信の作成・個別のやり取りで選んで入れる。RLS：ログイン中は全員読める、追加・変更・削除は管理者・PM のみ |
 | dm_recipients（P2-DM-20 追加列） | pattern_template_id(→sms_templates, 削除時 null), pattern_label・pattern_body（送った時点の写し）, lp_variant | 1 つの配信の中で A・B パターンに分けて送った記録。パターン別の反応の集計に使う |
+| scout_runs | run_date(unique), campaign_id(→dm_campaigns), status, planned, carried_in, test_mode, last_issue, started_at, finished_at, notified_at | 毎朝のスカウトSMSの配信 1 回（P1-SCOUT-01）。RLS：管理者・PM・架電担当が読める。書き込みはジョブ（service_role）の関数だけ |
+| scout_call_items | run_id, list_date, contact_id, recipient_id, status(pending/done/excluded), call_count, last_called_at, last_result, excluded_reason, first_lp_notified_at | 本日の架電リスト（送信成功で追加）。unique(run_id, contact_id) |
+| lp_events | recipient_id, contact_id, campaign_id, event(view/cta_click/diagnosis_start/diagnosis_done/form_start/form_submit), suspected_bot | 専用ページでの行動 |
+| contact_talent_status | contact_id(pk), interest(interview_wanted/diagnosis_wanted/callback/not_interested/review), source, hold_auto, last_text, reviewed_by/at | 人材事業での関心（返信・架電から）。住宅事業側には影響しない |
+| sms_templates（追加列） | purpose(dm/scout/voicemail) | 朝のスカウト・留守電の文面は管理者だけが変更（RLS） |
+| sms_messages（追加列） | kind(chat/voicemail), call_log_id, template_id | 留守電SMSは 1 人 1 日 1 通（部分ユニーク索引） |
+| dm_campaigns（追加列） | scout | 朝の自動配信で作った配信。手動の一斉送信からは送れない |
 | export_logs★ | actor_id, resource, filter jsonb, row_count, reason, exported_at | |
 | login_history★ | user_id, event(login/logout/failed/mfa), ip, user_agent, occurred_at | |
 | kpi_daily★ | date(JST), user_id, team_id, call_list_id, source, hour, calls, unique_contacts, connects, appointments, talk_sec | 集計キャッシュ。UNIQUE(全次元) |

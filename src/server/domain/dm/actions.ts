@@ -341,8 +341,13 @@ export async function sendSmsBatch(campaignId: string, max?: number | null, temp
     const { data: rule } = await supabase.from("call_rules").select("value").eq("key", "dm_settings").maybeSingle();
     const s = (rule?.value ?? {}) as Partial<DmSettings>;
     if (!s.sender_name?.trim() || !s.sender_address?.trim() || !s.sender_contact?.trim()) throw new Error("SENDER_NOT_SET");
-    const { data: camp } = await supabase.from("dm_campaigns").select("body, channel").eq("id", id).maybeSingle();
+    const { data: camp } = await supabase.from("dm_campaigns").select("body, channel, scout").eq("id", id).maybeSingle();
     if (!camp || camp.channel !== "sms") throw new AppError("NOT_FOUND", "配信が見つかりません");
+    // 朝の自動配信（P1-SCOUT-01）は決まった時間帯にジョブだけが送る。手動の一斉送信からは送らない
+    if (camp.scout) throw new AppError("SCOUT_AUTO", "朝の自動配信はSMS管理の設定どおり自動で送ります（ここからは送れません）");
+    // 緊急停止中は手動の一斉配信も止める（指示書 22 章）
+    const { data: stopped } = await supabase.rpc("scout_emergency_stopped");
+    if (stopped === true) throw new AppError("STOPPED", "緊急停止中のため送れません（SMS管理で解除できます）");
 
     const devices = provider.devices().map((d) => d.key);
     const { data: claimed, error } = await supabase.rpc("dm_claim_sms_batch", { p_campaign: id, p_devices: devices, p_per_call: 1, p_max: left, p_templates: patterns?.length ? patterns : null });

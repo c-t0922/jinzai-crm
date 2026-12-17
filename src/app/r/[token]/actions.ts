@@ -121,12 +121,27 @@ export async function submitReply(input: z.input<typeof schema>): Promise<{ ok: 
   return { ok: false };
 }
 
-/** 専用ページが画面に表示された（＝開封）。リンクの先読みでは JavaScript が動かないため記録されない */
+/** リンクの先読み・プレビュー・セキュリティ検査などの自動アクセス（人の表示として数えない） */
+const BOT_UA = /bot|crawl|spider|preview|facebookexternalhit|slack|twitter|whatsapp|line\/|discord|skype|telegram|headless|python|curl|wget|go-http|java\/|okhttp|scanner|proofpoint|mimecast|barracuda/i;
+
+const lpEvent = z.enum(["view", "cta_click", "diagnosis_start", "diagnosis_done", "form_start", "form_submit"]);
+
+/**
+ * 専用ページでの行動を記録する（P1-SCOUT-04）。表示はページが画面に出て少し経ってから（JavaScript）記録し、
+ * リンクの先読みでは記録しない。自動アクセスらしいもの（UA・送信直後）は別扱いにして数えない。
+ */
+export async function trackLp(input: { token: string; event: z.input<typeof lpEvent> }): Promise<void> {
+  const t = token.safeParse(input.token);
+  const e = lpEvent.safeParse(input.event);
+  if (!t.success || !e.success) return;
+  const ua = (await headers()).get("user-agent") ?? "";
+  const { error } = await createSupabaseAnon().rpc("lp_track", { p_token: t.data, p_event: e.data, p_bot: !ua || BOT_UA.test(ua) });
+  if (error) console.error("[lp-track] failed", error.code);
+}
+
+/** 専用ページが画面に表示された（＝開封）。旧版の画面からの呼び出し用 */
 export async function markOpened(input: string): Promise<void> {
-  const p = token.safeParse(input);
-  if (!p.success) return;
-  const { error } = await createSupabaseAnon().rpc("dm_mark_opened", { p_token: p.data });
-  if (error) console.error("[dm-open] failed", error.code);
+  await trackLp({ token: input, event: "view" });
 }
 
 const bookSchema = z.object({
