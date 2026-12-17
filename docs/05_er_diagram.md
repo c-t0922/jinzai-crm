@@ -51,6 +51,12 @@ erDiagram
   sync_jobs ||--o{ sync_errors : has
   users ||--o{ audit_logs : actor
   users ||--o{ export_logs : actor
+
+  contacts ||--o{ web_inquiries : "Web問い合わせ"
+  inquiry_channels ||--o{ web_inquiries : "初回・最終流入"
+  inquiry_channels ||--o{ inquiry_channel_costs : "月の費用"
+  inquiry_api_keys ||--o{ web_inquiry_inbox : "受信"
+  web_inquiry_inbox ||--o| web_inquiries : "取り込み"
 ```
 
 ## 2. テーブル定義（主要列）
@@ -126,6 +132,11 @@ erDiagram
 | dm_recipients（P2-DM-20 追加列） | pattern_template_id(→sms_templates, 削除時 null), pattern_label・pattern_body（送った時点の写し）, lp_variant | 1 つの配信の中で A・B パターンに分けて送った記録。パターン別の反応の集計に使う |
 | export_logs★ | actor_id, resource, filter jsonb, row_count, reason, exported_at | |
 | login_history★ | user_id, event(login/logout/failed/mfa), ip, user_agent, occurred_at | |
+| inquiry_channels★ | code(PK), label, category(existing/organic_search/generative_ai/social/referral/direct/other/unknown), match_hosts[], match_utm_sources[], sort_order, active, is_system | 集客経路マスタ（P4-07）。管理者・PM が追加。分類はドメイン・UTM の一致だけ |
+| inquiry_channel_costs★ | channel_code, month(YYYY-MM), amount(円), note | PK(channel_code, month)。未入力は未計測 |
+| inquiry_api_keys★ | label, environment(test/live), key_prefix, key_hash(UNIQUE, sha256), revoked_at, last_used_at | 受信用 API キー（P4-01）。画面からハッシュ列は読めない |
+| web_inquiry_inbox★ | event_id(UNIQUE), api_key_id, is_test, status(accepted/processed/failed/invalid), payload jsonb, payload_hash, error_code, errors, attempts, inquiry_id | 受付箱。処理後は payload を null に。invalid は 30 日で削除 |
+| web_inquiries★ | event_id(UNIQUE), contact_id, is_test, source_site, external_customer_id, form_type, submitted_at, age, current_job, employment_type, current/desired_income_band, consultation, preferred_contact_method/time, preferred_meeting_slots, 同意（privacy_agreed, contact_agreed, 版, agreed_at）, first_/last_ channel・channel_basis・touch_at・landing_url・referrer_url・utm, self_reported_channel, inquiry_page_url, article_id/title, diagnosis, status(new/in_progress/contacted/closed/invalid), assignee_user_id, first_response_at, note | Web 問い合わせ（P4-01・02）。顧客の属性は contacts、問い合わせ 1 件ごとの記録はここ。RLS：管理者・PM 全件、他は担当・閲覧可能な顧客分 |
 | kpi_daily★ | date(JST), user_id, team_id, call_list_id, source, hour, calls, unique_contacts, connects, appointments, talk_sec | 集計キャッシュ。UNIQUE(全次元) |
 
 ## 3. 設計メモ

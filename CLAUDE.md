@@ -88,6 +88,13 @@
 - 新規リポジトリ作成・push・PR 作成・Phase の開始前には **社長に確認を取る**。
 - 未確定事項は `docs/13_open_questions.md` に追記し、まとめて確認する。
 
+## 7.5 AI 3 チームの分担（2026-12-17 社長方針）
+
+- **ChatGPT**：戦略・SEO/AIO/GEO 戦略・記事・コピー・集客分析。**Codex**：HP・LP・記事メディア・診断・フォーム実装・SEO 技術・アクセス解析。**Claude Code（このリポジトリ）**：CRM・営業管理・kintone・SMS・架電・面談・選考・成約・KPI・売上分析、外部 HP・LP からの問い合わせの**受信側**。
+- HP・LP・記事メディアはこのリポジトリで作らない（重複実装しない）。
+- 共有仕様は `shared/`（PROJECT・ARCHITECTURE・API_CONTRACT・TASKS・CHANGELOG・BRAND_GUIDELINES）。**受信 API（`src/lib/web-inquiry.ts`・`/api/webhooks/inquiries`）を変えたら `shared/API_CONTRACT.md` と `shared/CHANGELOG.md` を同じ PR で更新**する。`shared/` には API キー・個人情報・本番 URL・アカウント名を書かない。
+- 流入元は UTM・参照元ドメイン・本人申告だけで分類し、推測しない。不明を AI 経由として集計しない。
+
 ## 8. よく使うコマンド
 
 ```bash

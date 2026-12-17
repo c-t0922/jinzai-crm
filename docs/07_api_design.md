@@ -108,22 +108,13 @@
 | Method | Path | 認証 | 説明 |
 |---|---|---|---|
 | POST | `/api/webhooks/cti/{provider}` | Twilio署名検証 等 | 通話ステータス・録音完了。`webhook_events` で重複排除 |
-| POST | `/api/webhooks/lp` | HMAC-SHA256 署名 + タイムスタンプ（5分以内） | LP反響登録（Phase 4）。body は §3 |
+| POST | `/api/webhooks/inquiries` | `Authorization: Bearer <API キー>`（DB はハッシュのみ） | 外部 HP・LP・記事メディアからの問い合わせ（P4-01）。仕様は [shared/API_CONTRACT.md](../shared/API_CONTRACT.md) |
 | POST | `/api/webhooks/sms?key=…&d={端末}` | URL の鍵（DB はハッシュのみ） | SMSGate の受信通知。全メッセージを `sms_messages` に記録（メッセージ ID で重複排除）、`d` は受けた端末（P2-DM-18） |
 
-## 3. LP反響 受信スキーマ（Phase 4・案）
-```json
-{
-  "eventId": "uuid",
-  "submittedAt": "2027-04-01T10:15:00+09:00",
-  "lp": { "id": "lp-career-01", "url": "https://..." },
-  "person": { "name": "山田 太郎", "phone": "09012345678", "email": "a@example.com", "area": "東京都" },
-  "career": { "desiredTiming": "3ヶ月以内", "desiredJob": "営業" },
-  "tracking": { "adMedia": "google", "utm": { "source": "", "medium": "", "campaign": "", "term": "", "content": "" } },
-  "consent": { "termsVersion": "2027-03", "privacyAgreed": true, "agreedAt": "..." }
-}
-```
-処理：署名検証 → 重複排除 → 正規化・重複候補判定 → contacts/contact_sources/consents 作成 → 優先順位②でキュー投入 → 担当者通知 → `first_response_at` 計測開始。
+## 3. 外部 HP・LP からの問い合わせ受信（P4-01、2026-12-17 実装）
+正本は [shared/API_CONTRACT.md](../shared/API_CONTRACT.md)（Codex と共有する仕様。項目・エラー・再送・サンプルコード）。
+CRM 内部の処理と画面は [20_web_inquiries.md](20_web_inquiries.md)。当初案の HMAC 署名方式は、送信側の実装を簡単にし
+DB に秘密を平文で持たないため、API キー（ハッシュ照合）＋ eventId による冪等化に変更した。
 
 ## 4. CtiProvider インターフェース（内部）
 ```ts

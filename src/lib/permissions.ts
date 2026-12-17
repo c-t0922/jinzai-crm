@@ -35,7 +35,9 @@ export type Permission =
   | "admin.audit"
   | "suppression.release"
   | "consent.bulk"
-  | "dm.manage";
+  | "dm.manage"
+  | "inquiries.view"
+  | "analytics.channels";
 
 const MATRIX: Record<Permission, Role[]> = {
   "dashboard.view": ["admin", "pm", "team_leader", "caller", "career_advisor", "executive"],
@@ -62,6 +64,10 @@ const MATRIX: Record<Permission, Role[]> = {
   "suppression.release": ["admin"],
   "consent.bulk": ["admin"],
   "dm.manage": ["admin", "pm"],
+  // Web 問い合わせ（新規反響）の一覧・対応。経営陣は個人情報を見ないので含めない
+  "inquiries.view": ["admin", "pm", "team_leader", "caller", "career_advisor"],
+  // 集客経路別 KPI（件数・金額のみ）
+  "analytics.channels": ["admin", "pm", "executive"],
 };
 
 export function can(roles: readonly Role[], perm: Permission) {

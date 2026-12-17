@@ -19,6 +19,11 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    // 外部 HP・LP・記事メディア（Codex 側で制作）からの新規問い合わせ。既存住宅リストへの DM とは分ける（P4-02）
+    label: "新規反響",
+    items: [{ href: "/inquiries", label: "新規反響（Web問い合わせ）", icon: "Inbox", perm: "inquiries.view" }],
+  },
+  {
     // 反応を見る → 次の配信を作る、をつなげて並べる（2026-12-03 社長指示）
     label: "DM",
     items: [
@@ -55,6 +60,7 @@ export const NAV: NavGroup[] = [
       { href: "/analytics/lists", label: "リスト別分析", icon: "ListOrdered", perm: "analytics.view" },
       { href: "/analytics/hours", label: "時間帯別分析", icon: "Clock", perm: "analytics.view" },
       { href: "/analytics/sources", label: "流入経路別分析", icon: "Route", perm: "analytics.view" },
+      { href: "/analytics/channels", label: "集客経路別KPI", icon: "Sparkles", perm: "analytics.channels" },
       { href: "/analytics/segments", label: "顧客分析（性別・年代・地域）", icon: "Users", perm: "analytics.segments" },
     ],
   },
@@ -67,7 +73,8 @@ export const NAV: NavGroup[] = [
       { href: "/admin/kpi-sheet", label: "KPIのスプレッドシート出力", icon: "FileSpreadsheet", perm: "admin.integrations" },
       { href: "/admin/import", label: "顧客取り込み", icon: "Upload", perm: "admin.integrations" },
       { href: "/admin/kintone", label: "kintone連携", icon: "Database", perm: "admin.integrations", phase: 2 },
-      { href: "/admin/lp", label: "LP連携", icon: "Globe", perm: "admin.integrations", phase: 4 },
+      { href: "/admin/lp", label: "Web問い合わせ連携（APIキー）", icon: "Globe", perm: "admin.integrations" },
+      { href: "/admin/inquiry-channels", label: "集客経路・集客費用", icon: "Waypoints", perm: "admin.rules" },
       { href: "/admin/cti", label: "CTI連携", icon: "Headphones", perm: "admin.integrations", phase: 2 },
       { href: "/admin/scripts", label: "トークスクリプト管理", icon: "FileText", perm: "admin.scripts" },
       { href: "/admin/call-rules", label: "架電ルール設定", icon: "SlidersHorizontal", perm: "admin.rules" },
