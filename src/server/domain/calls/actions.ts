@@ -230,6 +230,28 @@ export async function reportCallStatus(callLogId: string, status: string): Promi
   }
 }
 
+/** 電話をかけたことが前提の結果（不在・留守電・つながった・アポ・興味なし など）。対象外・許諾未確認・配信停止・その他は除く */
+const NOT_A_CALL = new Set(["not_called", "out_of_scope", "consent_unknown", "sms_stop", "other"]);
+
+/**
+ * 手持ち電話の架電記録（CTI が手持ち・デモのときだけ）。作れなければ null（従来どおり「発信なし」で保存し、留守電SMSは送らない）。
+ * 不在・留守電などは「つながらなかった通話」、つながった結果は「通話済み」として記録する。
+ */
+async function handheldCallLog(supabase: Awaited<ReturnType<typeof createSupabaseServer>>, contactId: string, resultCode: string, idem: string): Promise<string | null> {
+  const cti = getCtiProvider();
+  if (cti.name !== "manual" && cti.name !== "mock") return null;
+  if (NOT_A_CALL.has(resultCode)) return null;
+  const { data: m } = await supabase.from("call_result_masters").select("category, is_connected").eq("code", resultCode).maybeSingle();
+  if (!m || !["unreachable", "progress", "success", "stop"].includes(m.category as string)) return null;
+  const { data, error } = await supabase.rpc("cc_start_call", {
+    p_contact: contactId, p_idempotency_key: `${idem}-hand`, p_phone_id: null, p_script: null, p_provider: cti.name, p_is_demo: cti.isDemo,
+  });
+  if (error || !data || data.error || !data.callLogId) return null;
+  const status = m.is_connected ? "in_progress" : resultCode === "busy" ? "busy" : "no_answer";
+  const { error: e2 } = await supabase.rpc("cc_update_call", { p_call: data.callLogId, p_status: status });
+  return e2 ? null : (data.callLogId as string);
+}
+
 export async function saveResult(input: SaveResultInput): Promise<ActionResult<{ actions: { type: string; at?: string; appointmentId?: string }[]; voicemailSms?: VoicemailSmsResult }>> {
   try {
     const me = await authorize("callcenter.use");
@@ -237,9 +259,12 @@ export async function saveResult(input: SaveResultInput): Promise<ActionResult<{
     if (!parsed.success) return { ok: false, error: "VALIDATION_ERROR", field: String(parsed.error.issues[0]?.path?.[0] ?? "") };
     const p = parsed.data;
     const supabase = await createSupabaseServer();
+    // 手持ちの電話でかけて「発信」を押さずに結果だけ押した場合（2026-12-17 社長指示）：
+    // かけたことが前提の結果なら、ここで架電の記録を作る（許諾・架電禁止・ロック・時間帯は発信と同じく DB で再確認）
+    const callLogId = p.callLogId ?? (await handheldCallLog(supabase, p.contactId, p.resultCode, p.idempotencyKey));
     const { data, error } = await supabase.rpc("cc_save_result", {
       p_contact: p.contactId,
-      p_call: p.callLogId,
+      p_call: callLogId,
       p_result: p.resultCode,
       p_idempotency_key: p.idempotencyKey,
       p_hearing: p.hearing,
@@ -254,9 +279,9 @@ export async function saveResult(input: SaveResultInput): Promise<ActionResult<{
     if (data.error) return { ok: false, error: data.error, field: data.field };
     // 留守電：専用の SMS を自動で送る（指示書 13 章。発信した架電だけ。結果の保存は送信の成否に関係なく完了している）
     let voicemailSms: VoicemailSmsResult | undefined;
-    if (p.callLogId) {
+    if (callLogId) {
       try {
-        voicemailSms = await sendVoicemailSms(supabase, { contactId: p.contactId, callLogId: p.callLogId, resultCode: p.resultCode, callerName: me.name });
+        voicemailSms = await sendVoicemailSms(supabase, { contactId: p.contactId, callLogId, resultCode: p.resultCode, callerName: me.name });
       } catch (e) {
         console.error("[voicemail-sms] failed", (e instanceof Error ? e.message : String(e)).slice(0, 80));
         voicemailSms = { status: "failed", reason: "server" };

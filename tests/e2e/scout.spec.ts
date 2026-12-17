@@ -94,6 +94,15 @@ test.describe("朝のスカウトSMSの自動配信と本日の架電", () => {
     expect(vms).toHaveLength(1); // 連打しても 1 通
     expect(vms[0].status).toBe("sent");
 
+    // 5b. 手持ちの電話でかけて「発信」を押さずに留守番電話を保存しても、留守電SMSが送られ、架電1回として数える（12/17 社長指示）
+    const nextId = await shownContactId(page);
+    expect(nextId).toBeTruthy();
+    await page.locator('[data-result="voicemail"]').click();
+    await page.getByTestId("save-next").click();
+    await expect.poll(async () => (await sql("select 1 from sms_messages where contact_id = $1 and kind = 'voicemail' and status = 'sent'", [nextId])).length, { timeout: 20_000 }).toBe(1);
+    const [cnt] = await sql<{ n: number }>("select call_count n from scout_call_items where contact_id = $1 and list_date = $2::date", [nextId, d]);
+    expect(cnt.n).toBe(1);
+
     // 6. 緊急停止：自動配信・手動の一斉配信・留守電SMSが止まる。解除は管理者
     await page.goto("/sms");
     await page.getByTestId("scout-emergency").click();
