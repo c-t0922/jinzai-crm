@@ -98,6 +98,8 @@ export function CallCenter(props: {
   const [queue, setQueue] = useState<Queue | null>(null);
   const [queueError, setQueueError] = useState(false);
   const [contact, setContact] = useState<ContactCard | null>(null);
+  // 手持ち電話の運用で大きく見せる番号（伏せ字の場合は出さず、従来の「発信」で表示する）
+  const bigPhone = contact?.phones[0]?.display && !contact.phones[0].display.includes("*") ? contact.phones[0].display : null;
   const [blockReason, setBlockReason] = useState<string | null>(null);
   const [loadingContact, setLoadingContact] = useState(false);
   const [noMore, setNoMore] = useState(false);
@@ -717,7 +719,18 @@ export function CallCenter(props: {
 
                 {/* 架電操作 */}
                 <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                  {!inCall ? (
+                  {/* 手持ち電話の運用：発信ボタンの代わりに電話番号を大きく表示（2026-12-17 社長指示）。
+                      番号が伏せ字の人（架電担当ロール）は、従来どおり「発信」で番号を表示する */}
+                  {manual && !call && bigPhone ? (
+                    blockReason ? (
+                      <span className="tabular text-3xl font-bold tracking-wide text-slate-400 line-through" data-testid="big-phone">{bigPhone}</span>
+                    ) : (
+                      <a href={`tel:${bigPhone.replace(/[^\d+]/g, "")}`} data-testid="big-phone" title="手持ちの電話でこの番号にかけてください"
+                        className="tabular inline-flex items-center gap-2 rounded-lg px-1 text-3xl font-bold tracking-wide text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[28px]">
+                        <Phone className="size-6 text-emerald-600" aria-hidden />{bigPhone}
+                      </a>
+                    )
+                  ) : !inCall ? (
                     <Button variant="success" size="lg" onClick={dial} disabled={!!call || !!blockReason || !online} data-testid="dial-button" className="min-w-36">
                       <Phone /> {call ? "通話終了" : "発信"} <kbd className="ml-1 hidden rounded bg-white/20 px-1 text-[10px] sm:inline">Space</kbd>
                     </Button>
@@ -731,14 +744,14 @@ export function CallCenter(props: {
                       {call?.muted ? <MicOff /> : <Mic />} {call?.muted ? "ミュート中" : "ミュート"}
                     </Button>
                   )}
-                  <div className="ml-1 flex flex-col">
+                  {manual && !call && bigPhone ? null : <div className="ml-1 flex flex-col">
                     <span className={cn("tabular text-xl font-semibold", call?.status === "in_progress" && "text-emerald-700")} data-testid="call-timer">{fmtDuration(elapsed)}</span>
                     <span className="text-[11px] text-slate-500" data-testid="call-status">
                       {!call ? "待機中" : call.status === "dialing" ? "発信準備中…" : call.status === "ringing" ? "呼び出し中…" : call.status === "in_progress" ? "通話中" :
                         call.status === "no_answer" ? "応答なし" : call.status === "busy" ? "話し中" : call.status === "failed" ? "発信失敗" : "通話終了"}
                       {call?.isDemo ? "（デモ）" : ""}
                     </span>
-                  </div>
+                  </div>}
                   <Button variant="ghost" size="sm" className="ml-auto" onClick={skip} disabled={inCall || saving}>
                     <SkipForward /> スキップ
                   </Button>
