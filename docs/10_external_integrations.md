@@ -13,7 +13,7 @@
 | **kintone** | サブドメイン、対象アプリID、**閲覧のみ権限の APIトークン**（レコード閲覧のみ付与）、フィールド一覧（フィールドコード・型）、利用許諾を示すフィールドの有無と値の意味、同時接続/日次APIリクエスト上限の確認、検証用アプリ（コピー）を用意できるか | kintone 管理者 | Phase 2 開始前 |
 | **CTI（Twilio 等）** | サービス選定、アカウントSID、API Key/Secret、TwiML App SID、発信用電話番号（050/03等）の取得と本人確認書類、録音告知文言、通話料の予算 | 社長・管理者 | Phase 2 開始前 |
 | **メール送信** | 送信サービス（Resend / SendGrid / Amazon SES 等）、送信元ドメイン、SPF/DKIM 設定 | 管理者 | Phase 2（通知） |
-| **人材LP** | LP の制作体制、送信方式（Webhook）、署名用共有シークレット、送信項目、利用規約・プライバシーポリシーの版 | LP 担当 | Phase 4 |
+| **人材LP・HP・記事メディア** | 制作は Codex。送信方式は受信 API（[shared/API_CONTRACT.md](../shared/API_CONTRACT.md)）、API キーは CRM の管理画面で発行（環境変数は不要）、利用規約・プライバシーポリシーの版 | Codex・社長 | 2026-12-17〜 |
 | **LINE** | LINE公式アカウント、Messaging API チャネル | 管理者 | Phase 4 |
 | **Google カレンダー** | Google Workspace 利用有無、OAuth クライアント | 管理者 | 将来 |
 | **GA4 / 広告** | GA4 プロパティ、広告アカウント（Google/Meta等）の費用データ取得方法 | マーケ担当 | Phase 4 |
@@ -40,7 +40,6 @@ KINTONE_BASE_URL=
 KINTONE_APP_ID=
 KINTONE_API_TOKEN=                  # 閲覧権限のみのトークン
 
-LP_WEBHOOK_SECRET=
 MAIL_PROVIDER_API_KEY=
 SENTRY_DSN=
 ```

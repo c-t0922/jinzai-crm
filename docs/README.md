@@ -23,5 +23,9 @@
 | 17 | [UI・UX 改善（2026-11-30）](17_ux_improvement.md) | 問題点、改善後の画面構成・動線、デザインの決まり、改善前後の比較 |
 | 18 | [DM の予約を Google カレンダーへ](18_google_calendar.md) | Apps Script の設定手順・コード、空き時間だけを予約枠に出す設定 |
 | 19 | [KPI を毎晩スプレッドシートへ](19_kpi_spreadsheet.md) | 書き出す項目と定義、設定手順（約 5 分）、止め方 |
+| 20 | [外部 HP・LP からの問い合わせ連携](20_web_inquiries.md) | 受信の仕組み、新規反響・通知、集客経路の分類、経路別 KPI の定義、運用手順 |
+
+**ChatGPT・Codex と共有する仕様**（機密を除いた共有用）はリポジトリ直下の [`shared/`](../shared/README.md)：
+PROJECT・ARCHITECTURE・API_CONTRACT（外部連携仕様）・TASKS・CHANGELOG・BRAND_GUIDELINES。
 
 プロジェクト全体のルール・禁止事項はリポジトリ直下の [CLAUDE.md](../CLAUDE.md) を参照。
